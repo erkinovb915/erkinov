@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Mafia</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{
+  --bg:#0d0f14; --card:#161a22; --card2:#1d222c; --line:#2a303c; --text:#eef1f6; --muted:#8b93a3;
+  --gold:#e8b34b; --gold2:#ffd27a; --red:#e5484d; --green:#3fb37f; --blue:#4c8dff; --purple:#a374ff;
+  --night:#1b2140; --day:#3a2c12;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+body{padding-bottom:78px}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+input,select{font:inherit;color:var(--text);background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:11px 12px;width:100%;outline:none}
+input:focus{border-color:var(--gold)}
+.wrap{max-width:560px;margin:0 auto;padding:12px}
+.top{display:flex;align-items:center;gap:10px;padding:10px 12px;position:sticky;top:0;background:rgba(13,15,20,.92);backdrop-filter:blur(10px);z-index:5;border-bottom:1px solid var(--line)}
+.avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--gold),#a86f12);display:grid;place-items:center;font-weight:700;color:#1a1204}
+.top .nm{font-weight:700;line-height:1.1}.top .sub{font-size:12px;color:var(--muted)}
+.pill{display:inline-flex;align-items:center;gap:4px;background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:5px 10px;font-size:13px;font-weight:600}
+.grow{flex:1}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+.card h3{margin:0 0 10px;font-size:16px;display:flex;align-items:center;gap:8px}
+.muted{color:var(--muted)}.small{font-size:12.5px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:13px 14px;border-radius:14px;background:var(--card2);border:1px solid var(--line);font-weight:650;transition:transform .08s}
+.btn:active{transform:scale(.98)}
+.btn.gold{background:linear-gradient(135deg,var(--gold2),var(--gold));color:#231703;border:0}
+.btn.red{background:rgba(229,72,77,.15);border-color:rgba(229,72,77,.4);color:#ff8d90}
+.btn.green{background:rgba(63,179,127,.15);border-color:rgba(63,179,127,.45);color:#7de0b1}
+.btn.sm{padding:9px 10px;font-size:13.5px;border-radius:11px}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.col{display:flex;flex-direction:column;gap:8px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--card2);border-radius:14px;padding:10px;text-align:center}
+.stat b{display:block;font-size:19px}.stat span{font-size:12px;color:var(--muted)}
+.nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:rgba(17,20,27,.97);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:10}
+.nav button{flex:1;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--muted);padding:4px 0}
+.nav button .i{font-size:21px;filter:grayscale(.6);opacity:.75}
+.nav button.on{color:var(--gold)}.nav button.on .i{filter:none;opacity:1}
+.tab{display:none}.tab.on{display:block;animation:fade .2s}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1}}
+.list .it{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line)}
+.list .it:last-child{border-bottom:0}
+.tag{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--card2);border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.tag.town{color:#7de0b1;border-color:rgba(63,179,127,.4)}.tag.mafia{color:#ff8d90;border-color:rgba(229,72,77,.4)}.tag.solo{color:#c9a8ff;border-color:rgba(163,116,255,.4)}
+.seg{display:flex;background:var(--card2);border-radius:12px;padding:3px;gap:3px;margin-bottom:10px}
+.seg button{flex:1;padding:8px;border-radius:9px;background:none;color:var(--muted);font-weight:600;font-size:13.5px}
+.seg button.on{background:var(--card);color:var(--text);box-shadow:0 1px 0 var(--line)}
+.hero{background:radial-gradient(circle at 80% -20%,rgba(232,179,75,.35),transparent 55%),linear-gradient(160deg,#1a1d27,#11131a);border:1px solid #3a3222}
+.hero .big{font-size:22px;font-weight:800;margin:2px 0 4px}
+.toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:#262c38;border:1px solid var(--line);padding:10px 16px;border-radius:12px;z-index:50;max-width:90%;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.4);display:none}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:40}
+.modal.on{display:flex}
+.sheet{background:var(--card);width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));border:1px solid var(--line);max-height:88vh;overflow:auto;animation:up .2s}
+@keyframes up{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+.switch{display:flex;align-items:center;justify-content:space-between;padding:8px 0}
+.tg{width:46px;height:27px;border-radius:99px;background:var(--line);position:relative;transition:.2s}
+.tg::after{content:"";position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;transition:.2s}
+.tg.on{background:var(--green)}.tg.on::after{left:22px}
+/* o'yin */
+.phase{border-radius:18px;padding:14px;margin-bottom:12px;display:flex;align-items:center;gap:12px;border:1px solid var(--line)}
+.phase.night{background:linear-gradient(135deg,#1b2140,#11142a)}
+.phase.day{background:linear-gradient(135deg,#3a2c12,#1d170c)}
+.phase.vote,.phase.confirm{background:linear-gradient(135deg,#3a1518,#1d0d0f)}
+.phase.end{background:linear-gradient(135deg,#1c2d22,#0f1a14)}
+.phase .ic{font-size:34px}
+.phase .t1{font-weight:800;font-size:17px}.phase .t2{font-size:13px;color:#c8cdd8}
+.timer{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:800;font-size:22px;min-width:52px;text-align:right}
+.bar{height:4px;background:rgba(255,255,255,.1);border-radius:9px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--gold);transition:width 1s linear}
+.rolecard{display:flex;gap:12px;align-items:flex-start}
+.rolecard .em{font-size:40px;line-height:1}
+.helper{background:rgba(76,141,255,.1);border:1px solid rgba(76,141,255,.35);border-radius:14px;padding:10px 12px;font-size:13.5px;margin-bottom:12px}
+.players{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.pl{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:left;position:relative;min-height:62px}
+.pl .n{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:18px}
+.pl .r{font-size:12px;color:var(--muted);margin-top:3px}
+.pl.dead{opacity:.45}.pl.dead .n{text-decoration:line-through}
+.pl.sel{border-color:var(--gold);box-shadow:0 0 0 2px rgba(232,179,75,.35) inset}
+.pl.can{cursor:pointer}.pl.can:active{transform:scale(.97)}
+.pl .badge{position:absolute;top:8px;right:8px;font-size:13px}
+.pl .votes{position:absolute;bottom:8px;right:9px;font-size:12px;font-weight:800;color:var(--gold)}
+.pl.me{border-style:dashed}
+.chat{max-height:240px;overflow:auto;display:flex;flex-direction:column;gap:6px;padding-right:2px}
+.msg{background:var(--card2);border-radius:12px;padding:7px 10px;font-size:13.5px}
+.msg b{color:var(--gold2);font-weight:650}
+.msg.mafia{background:rgba(229,72,77,.12)}.msg.party{background:rgba(76,141,255,.12)}.msg.dead{background:rgba(255,255,255,.05);color:var(--muted)}
+.msg.sys{background:none;color:var(--muted);text-align:center;font-size:12.5px}
+.log{max-height:260px;overflow:auto;font-size:13.5px}
+.log div{padding:7px 0;border-bottom:1px dashed var(--line);white-space:pre-line}
+.log div.me{color:#9fc0ff}
+.empty{text-align:center;color:var(--muted);padding:18px 6px}
+.slide{min-height:200px}
+.slide h2{margin:6px 0 10px;font-size:20px}
+.dots{display:flex;gap:5px;justify-content:center;margin:12px 0}
+.dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--gold);width:18px;border-radius:9px}
+.opt{display:block;width:100%;text-align:left;margin-bottom:8px}
+.opt.right{border-color:var(--green);background:rgba(63,179,127,.15)}.opt.wrong{border-color:var(--red);background:rgba(229,72,77,.12)}
+.podium .it .pos{width:28px;text-align:center;font-weight:800}
+.kbtns{display:flex;gap:6px;margin-bottom:10px}
+.kbtns button{flex:1}
+a{color:var(--gold2)}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="avatar" id="av">M</div>
+  <div class="grow"><div class="nm" id="topName">Mafia</div><div class="sub" id="topTitle">…</div></div>
+  <span class="pill">💵 <span id="topMoney">0</span></span>
+  <span class="pill">💎 <span id="topDia">0</span></span>
+</div>
+
+<div class="wrap">
+  <!-- O'YIN -->
+  <section class="tab on" id="tab-play"></section>
+  <!-- PROFIL -->
+  <section class="tab" id="tab-profile"></section>
+  <!-- DO'KON -->
+  <section class="tab" id="tab-shop"></section>
+  <!-- REYTING -->
+  <section class="tab" id="tab-top"></section>
+  <!-- O'RGANISH -->
+  <section class="tab" id="tab-learn"></section>
+</div>
+
+<nav class="nav" id="nav">
+  <button data-t="play" class="on"><span class="i">🎮</span>O'yin</button>
+  <button data-t="profile"><span class="i">👤</span>Profil</button>
+  <button data-t="shop"><span class="i">🛒</span>Do'kon</button>
+  <button data-t="top"><span class="i">🏆</span>Reyting</button>
+  <button data-t="learn"><span class="i">🎓</span>O'rganish</button>
+</nav>
+
+<div class="toast" id="toast"></div>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+
+<script>
+const tg = window.Telegram ? Telegram.WebApp : null;
+if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor('#0d0f14'); tg.setBackgroundColor('#0d0f14'); } catch (e) {} }
+const qs = new URLSearchParams(location.search);
+const S = { me:null, roles:[], shop:[], packs:[], tutorial:[], quiz:[], room:null, game:null, party:null, rooms:[],
+            tab:'play', topMode:'users', roleFilter:'all', slide:0, quizI:-1, quizRight:0, kind:null, chatCh:null,
+            lastChatLen:0, skew:0, busy:false };
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const roleOf = k => S.roles.find(r => r.key === k);
+const haptic = t => { try { tg && tg.HapticFeedback.impactOccurred(t || 'light'); } catch (e) {} };
+
+async function api(path, body = {}) {
+  body.initData = tg ? tg.initData : '';
+  if (!body.initData && qs.get('dev_uid')) { body.dev_uid = qs.get('dev_uid'); body.dev_name = qs.get('dev_name'); }
+  try {
+    const r = await fetch('/api/' + path, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({ ok:false, error:'Server xatosi' }));
+    if (!j.ok && j.error) toast('⚠️ ' + j.error);
+    return j;
+  } catch (e) { toast('📡 Internet bilan muammo'); return { ok:false }; }
+}
+function toast(t) { const el = $('toast'); el.innerHTML = esc(t); el.style.display = 'block'; clearTimeout(el._t); el._t = setTimeout(() => el.style.display = 'none', 2600); }
+function openModal(html) { $('sheet').innerHTML = html; $('modal').classList.add('on'); }
+function closeModal() { $('modal').classList.remove('on'); }
+$('modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+
+function applyState(j) {
+  if (!j) return;
+  if ('room' in j) S.room = j.room;
+  if ('game' in j) S.game = j.game;
+  if ('party' in j && S.me) S.me.party = j.party;
+  if (j.me) S.me = j.me;
+  if (j.game && j.game.now) S.skew = j.game.now * 1000 - Date.now();
+}
+
+// ===================================================================== umumiy
+function renderTop() {
+  const m = S.me; if (!m) return;
+  $('av').textContent = (m.name || 'M')[0].toUpperCase();
+  $('topName').textContent = m.name; $('topTitle').textContent = m.title + ' • ⭐ ' + m.rating;
+  $('topMoney').textContent = m.money; $('topDia').textContent = m.diamonds;
+}
+function setTab(t) {
+  S.tab = t;
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.id === 'tab-' + t));
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  render(); window.scrollTo(0, 0);
+}
+document.querySelectorAll('#nav button').forEach(b => b.onclick = () => { haptic(); setTab(b.dataset.t); });
+function render() {
+  renderTop();
+  if (S.tab === 'play') renderPlay();
+  if (S.tab === 'profile') renderProfile();
+  if (S.tab === 'shop') renderShop();
+  if (S.tab === 'top') renderTopTab();
+  if (S.tab === 'learn') renderLearn();
+}
+
+// ===================================================================== O'YIN — bosh sahifa
+function renderPlay() {
+  const el = $('tab-play');
+  const g = S.game;
+  if (g && !g.over && g.phase !== 'lobby') return renderGame(el, g);
+  if (S.room) return renderRoom(el, S.room);
+  if (g && g.over) { el.innerHTML = resultCard(g) + `<button class="btn gold" onclick="S.game=null;render()">⬅️ Bosh sahifa</button>`; return; }
+  const m = S.me; const p = m.party;
+  el.innerHTML = `
+  <div class="card hero">
+    <div class="small muted">Xush kelibsiz</div>
+    <div class="big">🎭 Mafia</div>
+    <div class="muted small" style="margin-bottom:12px">Shaharda yashirin mafiya bor. Uni topasizmi yoki siz mafiyamisiz?</div>
+    ${m.games < 3 ? `<div class="helper">🆕 Yangimisiz? Avval <b>🤖 Mashq o'yini</b>ni o'ynang — botlar bilan hammasini xavfsiz o'rganasiz. Har qadamda maslahat chiqadi.</div>` : ''}
+    <div class="col">
+      <button class="btn gold" onclick="practice()">🤖 Mashq o'yini (botlar bilan)</button>
+      <div class="row"><button class="btn" onclick="createRoomSheet()">➕ Xona yaratish</button><button class="btn" onclick="joinCodeSheet()">🔑 Kod bilan</button></div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>🤝 Jamoa (party) <span class="tag">${p ? p.members.length + '/4' : '2–4 kishi'}</span></h3>
+    ${p ? `
+      <div class="list">${p.members.map(x => `<div class="it">${x.id === p.leader ? '👑' : '•'} <span class="grow">${esc(x.name)}</span>${x.id === m.id ? '<span class="tag">siz</span>' : ''}</div>`).join('')}</div>
+      <div class="small muted" style="margin:8px 0">Jamoaviy xonada yoki jamoaviy rejimdagi guruh o'yinida siz <b>doim bir tomonda</b> bo'lasiz va kechasi o'zaro yozisha olasiz.</div>
+      <div class="row"><button class="btn sm gold" onclick="shareParty()">📨 Taklif qilish</button><button class="btn sm red" onclick="partyAct('leave')">Chiqish</button></div>
+      <div class="small muted" style="margin-top:8px">Kod: <b>${p.id}</b></div>`
+    : `<div class="small muted" style="margin-bottom:10px">Do'stlaringiz bilan jamoa tuzing — o'yinda hammangiz bir tomonda bo'lasiz: yo hammangiz tinch aholi, yo hammangiz mafiya!</div>
+      <div class="row"><button class="btn sm gold" onclick="partyAct('create')">➕ Jamoa tuzish</button><button class="btn sm" onclick="partyJoinSheet()">🔑 Kod bilan</button></div>`}
+  </div>
+  <div class="card">
+    <h3>🌍 Ochiq xonalar <span class="grow"></span><button class="tag" onclick="loadRooms()">🔄</button></h3>
+    <div class="list" id="roomsList">${roomsHtml()}</div>
+  </div>
+  <div class="card">
+    <h3>👥 Guruhda o'ynash</h3>
+    <div class="small muted" style="margin-bottom:10px">Botni guruhingizga qo'shing, admin qiling va <b>/game</b> yozing. Guruh o'yinida ham rolingiz, vaqt va tugmalar shu ilovada ko'rinadi.</div>
+    <button class="btn" onclick="openLink('https://t.me/${S.bot}?startgroup=true')">➕ Guruhga qo'shish</button>
+  </div>`;
+}
+function roomsHtml() {
+  if (!S.rooms.length) return `<div class="empty">Hozircha ochiq xona yo'q.<br>O'zingiz yarating — do'stlar qo'shiladi!</div>`;
+  return S.rooms.map(r => `<div class="it"><div class="grow"><b>${esc(r.name)}</b> ${r.team ? '<span class="tag">🤝 jamoaviy</span>' : ''}<div class="small muted">${esc(r.owner_name)} • ${r.count}/${r.max} • ${r.status === 'waiting' ? '⏳ kutmoqda' : '🎭 o\'yinda'}</div></div>
+   <button class="btn sm ${r.status === 'waiting' ? 'gold' : ''}" style="width:auto" ${r.status !== 'waiting' ? 'disabled' : ''} onclick="joinRoom('${r.id}')">Kirish</button></div>`).join('');
+}
+async function loadRooms() { const j = await api('rooms'); if (j.ok) { S.rooms = j.rooms; const el = $('roomsList'); if (el) el.innerHTML = roomsHtml(); } }
+async function practice() {
+  if (S.busy) return; S.busy = true; haptic('medium');
+  const j = await api('room', { action:'practice', size:8 }); S.busy = false;
+  if (j.ok) { applyState(j); toast('🤖 Mashq boshlandi! Rolingizga qarang'); render(); }
+}
+function createRoomSheet() {
+  openModal(`<h3 style="margin-top:0">➕ Yangi xona</h3>
+   <div class="col">
+    <input id="rName" placeholder="Xona nomi (masalan: Do'stlar kechasi)" maxlength="30">
+    <div class="switch"><span>🌍 Ochiq xona<br><span class="small muted">Hamma ro'yxatda ko'radi</span></span><div class="tg on" id="rPub" onclick="this.classList.toggle('on')"></div></div>
+    <div class="switch"><span>🤝 Jamoaviy rejim<br><span class="small muted">Bir partydagi do'stlar bir tomonda</span></span><div class="tg ${S.me.party ? 'on' : ''}" id="rTeam" onclick="this.classList.toggle('on')"></div></div>
+    <label class="small muted">O'yinchilar soni (eng ko'pi)</label>
+    <select id="rMax">${[6,8,10,12,14,16].map(n => `<option ${n === 10 ? 'selected' : ''}>${n}</option>`).join('')}</select>
+    <button class="btn gold" onclick="createRoom()">Yaratish</button>
+   </div>`);
+}
+async function createRoom() {
+  const j = await api('room', { action:'create', name:$('rName').value, public:$('rPub').classList.contains('on'),
+    team:$('rTeam').classList.contains('on'), max:+$('rMax').value });
+  if (j.ok) { closeModal(); applyState(j); render(); }
+}
+function joinCodeSheet() {
+  openModal(`<h3 style="margin-top:0">🔑 Xonaga kod bilan kirish</h3><div class="col">
+  <input id="jCode" placeholder="Masalan: K7Q2M" maxlength="8" style="text-transform:uppercase">
+  <button class="btn gold" onclick="joinRoom($('jCode').value)">Kirish</button></div>`);
+}
+async function joinRoom(code) { const j = await api('room', { action:'join', code }); if (j.ok) { closeModal(); applyState(j); render(); } }
+async function partyAct(action, code) { const j = await api('party', { action, code }); if (j.ok) { closeModal(); applyState(j); render(); } }
+function partyJoinSheet() {
+  openModal(`<h3 style="margin-top:0">🤝 Jamoaga qo'shilish</h3><div class="col">
+  <input id="pCode" placeholder="Jamoa kodi" maxlength="8" style="text-transform:uppercase">
+  <button class="btn gold" onclick="partyAct('join', $('pCode').value)">Qo'shilish</button></div>`);
+}
+function shareParty() {
+  const link = S.me.party_link; if (!link) return;
+  openLink('https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent("Mafiada mening jamoamga qo'shil! 🎭"));
+}
+function openLink(u) { if (tg) { u.startsWith('https://t.me/') ? tg.openTelegramLink(u) : tg.openLink(u); } else window.open(u); }
+
+// ===================================================================== XONA (lobby)
+function renderRoom(el, r) {
+  const g = S.game;
+  const chatHtml = r.chat.map(m => m.uid ? `<div class="msg"><b>${esc(m.name)}:</b> ${esc(m.text)}</div>` : `<div class="msg sys">${esc(m.text)}</div>`).join('');
+  const finished = g && g.over;
+  el.innerHTML = `
+  ${finished ? resultCard(g) : ''}
+  <div class="card hero">
+    <div class="row" style="align-items:center"><div class="grow"><div class="big" style="font-size:19px">${r.practice ? '🤖' : '🚪'} ${esc(r.name)}</div>
+    <div class="small muted">Kod: <b style="color:var(--gold2)">${r.code}</b> • ${r.count}/${r.max} • ${r.team ? '🤝 jamoaviy' : '👤 umumiy'} • ${r.public ? '🌍 ochiq' : '🔒 yopiq'}</div></div></div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn sm" onclick="openLink('https://t.me/share/url?url='+encodeURIComponent('${r.link}')+'&text='+encodeURIComponent('Mafia xonamga kel! 🎭'))">📨 Taklif</button>
+      <button class="btn sm red" onclick="roomAct('leave')">🚪 Chiqish</button>
+    </div>
+  </div>
+  <div class="card">
+    <h3>👥 O'yinchilar <span class="tag">${r.players.length}/${r.max}</span></h3>
+    <div class="list">${r.players.map(p => `<div class="it">${p.ai ? '🤖' : '🙂'} <span class="grow">${esc(p.name.replace('🤖 ',''))}</span>${p.id === r.owner ? '<span class="tag">👑 egasi</span>' : ''}${p.id === S.me.id ? '<span class="tag">siz</span>' : ''}</div>`).join('')}</div>
+    ${r.players.length < 4 ? `<div class="helper" style="margin-top:10px">O'yin uchun kamida <b>4 o'yinchi</b> kerak. Do'stlarni taklif qiling yoki bot qo'shing.</div>` : ''}
+    ${r.is_owner ? `<div class="col" style="margin-top:10px">
+      <div class="row"><button class="btn sm" onclick="roomAct('bots',{count:1})">➕ Bot</button><button class="btn sm" onclick="roomAct('bots',{count:20})">➕ To'ldirish</button><button class="btn sm" onclick="roomAct('kick_bots')">✖️ Botlar</button></div>
+      <div class="switch"><span>🤝 Jamoaviy rejim</span><div class="tg ${r.team ? 'on' : ''}" onclick="roomAct('settings',{team:${!r.team}})"></div></div>
+      <button class="btn gold" onclick="roomAct('start')">▶️ ${finished ? 'Yana o\'ynash' : 'O\'yinni boshlash'}</button></div>`
+      : `<div class="small muted" style="margin-top:10px">⏳ Xona egasi o'yinni boshlashini kuting…</div>`}
+  </div>
+  <div class="card"><h3>💬 Xona chati</h3>
+    <div class="chat" id="chatBox">${chatHtml || '<div class="msg sys">Salomlashing 👋</div>'}</div>
+    <div class="row" style="margin-top:8px"><input id="chatIn" placeholder="Xabar..." maxlength="300" onkeydown="if(event.key==='Enter')sendRoomChat()"><button class="btn sm gold" style="flex:0 0 60px" onclick="sendRoomChat()">➤</button></div>
+  </div>`;
+  const cb = $('chatBox'); if (cb) cb.scrollTop = cb.scrollHeight;
+}
+async function roomAct(action, extra = {}) {
+  haptic();
+  const j = await api('room', { action, ...extra });
+  if (j.ok) { applyState(j); render(); }
+}
+async function sendRoomChat() { const v = $('chatIn').value.trim(); if (!v) return; $('chatIn').value = ''; const j = await api('room', { action:'chat', text:v }); if (j.ok) { applyState(j); render(); } }
+
+// ===================================================================== O'YIN EKRANI
+const PH = {
+  night:{ic:'🌙',t:'Tun',d:'Shahar uxlayapti. Maxsus rollar harakat qilmoqda.'},
+  day:{ic:'☀️',t:'Kun — muhokama',d:'Kim mafiya? Gaplashing va dalil qidiring.'},
+  vote:{ic:'🗳',t:'Ovoz berish',d:'Kimni osamiz? Bitta odamni tanlang.'},
+  confirm:{ic:'⚖️',t:'Tasdiqlash',d:'Rozimisiz? 👍 yoki 👎'},
+  end:{ic:'🏁',t:"O'yin tugadi",d:''}
+};
+const DEATH = {mafia:'🔫 mafiya', maniac:'🔪 manyak', kom:'🕵️ komissar', kami:'💣 portlash', afk:'😴 harakatsiz', left:'🚪 chiqdi', lynch:'⚖️ osildi'};
+const KIND = {kill:['🔫','O\'ldirish'],check:['🔍','Tekshirish'],shoot:['🔫','Otish'],heal:['💊','Davolash'],block:['💋','Mehmon'],protect:['⚖️','Himoya'],visit:['🍾','Tunash'],mkill:['🔪','O\'ldirish']};
+
+function helperText(g) {
+  const me = g.me; if (!me) return "Siz bu o'yinni kuzatyapsiz.";
+  if (!me.alive) return g.last_word ? "💀 Siz o'ldingiz. Pastdagi chatga <b>bitta so'nggi so'z</b> yozing — hamma ko'radi." : "💀 Siz o'yindan chiqdingiz. O'yinni kuzatib turing — oxirida hamma rollar ochiladi.";
+  if (g.phase === 'night') {
+    if (!g.actions.length) return me.team === 'mafia' ? "😴 Bu kecha sizda harakat yo'q." : "😴 Sizning rolingizda tungi harakat yo'q. Tong otishini kuting.";
+    if (g.choice) return `✅ Tanlovingiz qabul qilindi. Xohlasangiz, boshqa o'yinchini bosib o'zgartiring.`;
+    const k = (S.kind && g.actions.find(a => a.kind === S.kind)) ? S.kind : g.actions[0].kind;
+    return `👆 Pastdagi ro'yxatdan o'yinchini bosing: <b>${KIND[k][0]} ${KIND[k][1]}</b>. ${me.tip ? '<br><span class="small">💡 ' + esc(me.tip) + '</span>' : ''}`;
+  }
+  if (g.phase === 'day') return g.mode === 'group' ? "💬 Muhokama guruhda bo'lyapti. Kim shubhali ekanini o'ylang — keyin ovoz berasiz." : "💬 Chatda gaplashing: kim kecha nima qildi? Kim shubhali? Tez orada ovoz berish boshlanadi.";
+  if (g.phase === 'vote') return g.vote !== null && g.vote !== undefined ? "✅ Ovozingiz qabul qilindi. O'zgartirish mumkin." : "🗳 Kim mafiya deb o'ylasangiz, o'sha o'yinchini bosing. Bilmasangiz — «O'tkazib yuborish».";
+  if (g.phase === 'confirm') return g.confirm && g.confirm.can ? "⚖️ Ko'pchilik 👍 bossa, o'yinchi o'yindan chiqadi va roli ochiladi." : "⚖️ Boshqalar sizning taqdiringizni hal qilmoqda…";
+  return '';
+}
+function resultCard(g) {
+  const W = {town:"🏙 Tinch aholi g'alaba qozondi!", mafia:'🤵 Mafiya g\'alaba qozondi!', maniac:'🔪 Manyak g\'alaba qozondi!'};
+  const meW = g.players.find(p => p.id === S.me.id);
+  return `<div class="card" style="border-color:#3a5a45;background:linear-gradient(135deg,#17271d,#11161a)">
+    <h3>🏁 ${W[g.winner] || '🤝 Durang!'}</h3>
+    ${g.reward ? `<div class="big" style="font-size:18px;margin-bottom:6px">${esc(g.reward)}</div>` : ''}
+    <div class="list">${g.players.map(p => { const r = roleOf(p.role) || {}; return `<div class="it">${p.winner ? '🏅' : (p.alive ? '❤️' : '💀')} <span class="grow">${esc(p.name)}</span><span class="tag ${r.team || ''}">${r.emoji || ''} ${esc(r.name || '')}</span></div>`; }).join('')}</div>
+  </div>`;
+}
+function renderGame(el, g) {
+  const ph = PH[g.phase] || {ic:'🎭',t:g.phase,d:''};
+  const me = g.me;
+  const r = me ? roleOf(me.role) : null;
+  const kinds = g.actions.map(a => a.kind);
+  if (!S.kind || !kinds.includes(S.kind)) S.kind = kinds[0] || null;
+  const act = g.actions.find(a => a.kind === S.kind);
+  const targets = new Set(act ? act.targets : []);
+  const total = {night:1,day:1,vote:1,confirm:1};
+  let html = `
+  <div class="phase ${g.phase}">
+    <div class="ic">${ph.ic}</div>
+    <div><div class="t1">${g.round}-${g.phase === 'night' ? 'tun' : 'kun'} • ${ph.t}</div><div class="t2">${ph.d}${g.mode === 'group' ? '<br>📍 ' + esc(g.title || 'Guruh') : ''}</div></div>
+    <div class="timer" id="timer">--</div>
+  </div>`;
+  if (me) html += `
+  <div class="card">
+    <div class="rolecard"><div class="em">${r ? r.emoji : '🎭'}</div>
+      <div class="grow"><div class="small muted">Sizning rolingiz ${me.alive ? '' : '• 💀 o\'ldingiz'}</div>
+        <div style="font-weight:800;font-size:18px">${esc(me.name)} <span class="tag ${me.team}">${r ? r.team_name : ''}</span></div>
+        <div class="small" style="margin-top:4px">${esc(me.desc)}</div>
+        ${(me.shield || me.docs) ? `<div class="small muted" style="margin-top:6px">🛡 ${me.shield}  📁 ${me.docs}</div>` : ''}
+      </div></div>
+  </div>`;
+  html += `<div class="helper">${helperText(g)}</div>`;
+  if (g.phase === 'night' && kinds.length > 1) {
+    html += `<div class="kbtns">${kinds.map(k => `<button class="btn sm ${S.kind === k ? 'gold' : ''}" onclick="S.kind='${k}';render()">${KIND[k][0]} ${KIND[k][1]}</button>`).join('')}</div>`;
+  }
+  if (g.phase === 'confirm' && g.confirm) {
+    const c = g.confirm; const cand = g.players.find(p => p.id === c.candidate);
+    html += `<div class="card" style="text-align:center"><div class="small muted">Osilishga nomzod</div><div style="font-size:20px;font-weight:800;margin:4px 0 12px">${esc(cand ? cand.name : '?')}</div>
+      ${c.can ? `<div class="row"><button class="btn green ${c.mine === true ? 'gold' : ''}" onclick="gameAct('confirm',{yes:true})">👍 Rozi (${c.yes})</button><button class="btn red" style="${c.mine === false ? 'outline:2px solid var(--red)' : ''}" onclick="gameAct('confirm',{yes:false})">👎 Qarshi (${c.no})</button></div>` : `<div>👍 ${c.yes} • 👎 ${c.no}</div>`}</div>`;
+  }
+  // o'yinchilar
+  const canVote = g.phase === 'vote' && g.can_vote;
+  html += `<div class="card"><h3>👥 O'yinchilar <span class="tag">${g.players.filter(p => p.alive).length} tirik</span></h3><div class="players">`;
+  for (const p of g.players) {
+    const pr = p.role ? roleOf(p.role) : null;
+    const isMe = me && p.id === S.me.id;
+    const mate = me && me.mates && me.mates.includes(p.id);
+    const can = p.alive && ((g.phase === 'night' && targets.has(p.id)) || (canVote && !isMe));
+    const sel = (g.phase === 'night' && g.choice && g.choice.target === p.id && g.choice.kind === S.kind) || (g.phase === 'vote' && g.vote === p.id);
+    let sub = p.alive ? (pr ? `${pr.emoji} ${pr.name}` : (isMe ? '' : '❔ noma\'lum')) : `💀 ${DEATH[p.death] || ''}${pr ? ' • ' + pr.emoji + ' ' + pr.name : ''}`;
+    if (isMe) sub = '⭐ Siz' + (sub ? ' • ' + sub : '');
+    html += `<div class="pl ${p.alive ? '' : 'dead'} ${can ? 'can' : ''} ${sel ? 'sel' : ''} ${isMe ? 'me' : ''}" ${can ? `onclick="pick(${p.id})"` : ''}>
+      <div class="n">${p.ai ? '🤖 ' : ''}${esc(p.name.replace('🤖 ', ''))}</div><div class="r">${sub}</div>
+      <span class="badge">${mate ? '🤵' : ''}${p.ally ? '🤝' : ''}</span>
+      ${g.phase === 'vote' && p.votes ? `<span class="votes">🗳 ${p.votes}</span>` : ''}</div>`;
+  }
+  html += `</div>`;
+  if (canVote) html += `<button class="btn sm" style="margin-top:10px" onclick="gameAct('vote',{target:0})">⏭ O'tkazib yuborish ${g.vote === 0 ? '✅' : ''}</button>`;
+  html += `</div>`;
+  // chat
+  const ch = g.chat_channel;
+  const isGroup = g.mode === 'group';
+  const showChat = !isGroup || (me && ((me.team === 'mafia' && me.alive) || (me.allies && me.allies.length) || g.last_word));
+  if (showChat) {
+    const chans = [];
+    if (!isGroup && ch && ch !== 'dead') chans.push(['', ch === 'mafia' ? '🤵 Mafiya' : (ch === 'party' ? '🤝 Jamoa' : '💬 Hamma')]);
+    if (me && me.alive && me.team === 'mafia' && !g.over && (isGroup || ch === 'all')) chans.push(['mafia', '🤵 Mafiya']);
+    if (me && me.alive && me.allies && me.allies.length && !g.over) chans.push(['party', '🤝 Jamoa']);
+    if (!S.chatCh || !chans.find(c => c[0] === S.chatCh)) S.chatCh = chans.length ? chans[0][0] : '';
+    const canWrite = g.last_word || (ch === 'dead' ? !isGroup : chans.length > 0);
+    html += `<div class="card"><h3>💬 Chat ${ch === 'night' ? '' : ''}</h3>
+     <div class="chat" id="chatBox">${g.chat.map(m => `<div class="msg ${m.ch !== 'all' ? m.ch : ''}"><b>${m.ch === 'mafia' ? '🤵 ' : m.ch === 'party' ? '🤝 ' : m.ch === 'dead' ? '💀 ' : ''}${esc(m.name)}:</b> ${esc(m.text)}</div>`).join('') || '<div class="msg sys">Hozircha jim…</div>'}</div>
+     ${chans.length > 1 ? `<div class="seg" style="margin:8px 0 0">${chans.map(c => `<button class="${S.chatCh === c[0] ? 'on' : ''}" onclick="S.chatCh='${c[0]}';render()">${c[1]}</button>`).join('')}</div>` : ''}
+     ${canWrite ? `<div class="row" style="margin-top:8px"><input id="gChat" placeholder="${g.last_word ? 'So\'nggi so\'zingiz…' : (g.phase === 'night' && ch !== 'mafia' && ch !== 'party' ? 'Kechasi jimlik 🤫' : 'Xabar…')}" maxlength="300" onkeydown="if(event.key==='Enter')sendGameChat()"><button class="btn sm gold" style="flex:0 0 60px" onclick="sendGameChat()">➤</button></div>`
+       : `<div class="small muted" style="margin-top:8px">${g.phase === 'night' ? '🤫 Kechasi faqat mafiya gaplashadi' : ''}</div>`}
+    </div>`;
+  }
+  // voqealar
+  html += `<div class="card"><h3>📜 Voqealar</h3><div class="log" id="logBox">${g.log.slice().reverse().map(x => `<div class="${x.me ? 'me' : ''}">${x.me ? '🔒 ' : ''}${x.text}</div>`).join('')}</div></div>`;
+  if (g.mode !== 'group') html += `<button class="btn red" onclick="if(confirm('O\\'yindan chiqasizmi?'))gameAct('leave')">🚪 O'yindan chiqish</button>`;
+  // fokusni saqlash
+  const active = document.activeElement && document.activeElement.id === 'gChat' ? $('gChat').value : null;
+  el.innerHTML = html;
+  if (active !== null && $('gChat')) { $('gChat').value = active; $('gChat').focus(); }
+  const cb = $('chatBox'); if (cb) cb.scrollTop = cb.scrollHeight;
+  tick();
+}
+async function pick(id) {
+  const g = S.game; haptic('medium');
+  if (g.phase === 'night') return gameAct('night', { kind:S.kind, target:id });
+  if (g.phase === 'vote') return gameAct('vote', { target:id });
+}
+async function gameAct(action, extra = {}) {
+  const j = await api('game', { action, ...extra });
+  if (j.ok) { if (j.msg) toast(j.msg); applyState(j); render(); }
+}
+async function sendGameChat() {
+  const el = $('gChat'); const v = el.value.trim(); if (!v) return; el.value = '';
+  const j = await api('game', { action:'chat', text:v, channel:S.chatCh || null });
+  if (j.ok) { applyState(j); render(); }
+}
+function tick() {
+  const el = $('timer'); const g = S.game; if (!el || !g) return;
+  const left = Math.max(0, Math.round((g.deadline * 1000 - (Date.now() + S.skew)) / 1000));
+  el.textContent = g.deadline ? left : '';
+  el.style.color = left <= 10 ? 'var(--red)' : '';
+}
+setInterval(tick, 500);
+
+// ===================================================================== PROFIL
+function renderProfile() {
+  const m = S.me; const wr = m.games ? Math.round(m.wins * 100 / m.games) : 0;
+  $('tab-profile').innerHTML = `
+  <div class="card hero" style="text-align:center">
+    <div class="avatar" style="width:64px;height:64px;font-size:28px;margin:0 auto 8px">${esc((m.name || 'M')[0].toUpperCase())}</div>
+    <div class="big">${esc(m.name)}</div><div class="muted small">${m.title} • ID ${m.id}</div>
+    <div class="grid3" style="margin-top:12px">
+      <div class="stat"><b>⭐ ${m.rating}</b><span>reyting #${m.rank}</span></div>
+      <div class="stat"><b>${m.games}</b><span>o'yin</span></div>
+      <div class="stat"><b>${wr}%</b><span>${m.wins} g'alaba</span></div>
+    </div>
+  </div>
+  <div class="card"><h3>🎒 Inventar</h3>
+    <div class="grid2"><div class="stat"><b>🛡 ${m.shield}</b><span>Himoya</span></div><div class="stat"><b>📁 ${m.docs}</b><span>Hujjat</span></div></div>
+    <div class="row" style="margin-top:10px"><button class="btn sm gold" onclick="shopAct('bonus')">🎁 Kunlik bonus</button><button class="btn sm" onclick="setTab('shop')">🛒 Do'kon</button></div>
+  </div>
+  <div class="card" id="clanCard"><h3>🏰 Klan</h3><div class="empty">Yuklanmoqda…</div></div>`;
+  loadClan();
+}
+async function loadClan() {
+  const j = await api('clan', { action:'info' }); const el = $('clanCard'); if (!el || !j.ok) return;
+  const c = S.me.clan;
+  if (c) {
+    el.innerHTML = `<h3>🏰 ${c.emoji} ${esc(c.name)} <span class="tag">🏆 ${c.points}</span></h3>
+     <div class="list">${j.members.map(x => `<div class="it"><span class="grow">${esc(x.name)}</span><span class="tag">⭐ ${x.rating}</span></div>`).join('')}</div>
+     <div class="small muted" style="margin:8px 0">Har bir a'zo g'alabasi klanga +10 ochko. Botda <b>/k xabar</b> — klan chati.</div>
+     <button class="btn sm red" onclick="if(confirm('${c.owner ? 'Klan tarqatiladi. Rozimisiz?' : 'Klandan chiqasizmi?'}'))clanAct('leave')">${c.owner ? '🗑 Klanni tarqatish' : '🚪 Klandan chiqish'}</button>`;
+  } else {
+    el.innerHTML = `<h3>🏰 Klan</h3><div class="small muted" style="margin-bottom:10px">Klan — doimiy jamoangiz. G'alabalar klanni reytingda ko'taradi.</div>
+     <div class="list">${(j.clans || []).map(x => `<div class="it"><span class="grow">${x.emoji} <b>${esc(x.name)}</b><div class="small muted">🏆 ${x.points} • ${x.members}/20</div></span><button class="btn sm" style="width:auto" onclick="clanAct('join',{id:${x.id}})">Qo'shilish</button></div>`).join('') || '<div class="empty">Hali klanlar yo\'q</div>'}</div>
+     <button class="btn gold" style="margin-top:10px" onclick="clanSheet()">➕ Klan yaratish (${S.clan_price}$)</button>`;
+  }
+}
+function clanSheet() {
+  openModal(`<h3 style="margin-top:0">🏰 Klan yaratish</h3><div class="col">
+  <div class="row"><input id="cEmoji" value="🛡" maxlength="2" style="flex:0 0 64px;text-align:center"><input id="cName" placeholder="Klan nomi" maxlength="20"></div>
+  <div class="small muted">Narxi: ${S.clan_price}$</div><button class="btn gold" onclick="clanAct('create',{name:$('cName').value,emoji:$('cEmoji').value})">Yaratish</button></div>`);
+}
+async function clanAct(action, extra = {}) { const j = await api('clan', { action, ...extra }); if (j.ok) { closeModal(); applyState(j); render(); toast('✅ Bajarildi'); } }
+
+// ===================================================================== DO'KON
+function renderShop() {
+  const m = S.me;
+  $('tab-shop').innerHTML = `
+  <div class="card"><h3>🛒 Buyumlar</h3>
+   ${S.shop.map(it => `<div class="card" style="background:var(--card2);margin-bottom:8px">
+     <div class="row" style="align-items:center"><div style="flex:0 0 40px;font-size:30px">${it.emoji}</div>
+     <div class="grow"><b>${it.name}</b> <span class="tag">sizda: ${m[it.key]}</span><div class="small muted">${esc(it.desc)}</div></div></div>
+     <div class="row" style="margin-top:10px"><button class="btn sm gold" onclick="shopAct('buy',{key:'${it.key}',cur:'m'})">💵 ${it.price}$</button><button class="btn sm" onclick="shopAct('buy',{key:'${it.key}',cur:'d'})">💎 ${it.dprice}</button></div></div>`).join('')}
+  </div>
+  <div class="card"><h3>🎁 Sirli sandiq</h3><div class="small muted" style="margin-bottom:10px">Ichidan tasodifiy: pul (500$ gacha), Himoya, Hujjat yoki olmos.</div>
+    <button class="btn gold" onclick="shopAct('chest')">🎁 Ochish — ${S.chest_price}💎</button></div>
+  <div class="card"><h3>💱 Almashtirish</h3><button class="btn" onclick="shopAct('exchange')">1💎 → ${S.exchange_rate}$</button></div>
+  <div class="card"><h3>💎 Olmos sotib olish</h3><div class="small muted" style="margin-bottom:10px">Telegram Stars bilan — olmos darhol tushadi.</div>
+    <div class="grid2">${S.packs.map(p => `<button class="btn" onclick="buyStars(${p.d})">💎 ${p.d}<br><span class="small" style="color:var(--gold2)">⭐ ${p.stars}</span></button>`).join('')}</div></div>`;
+}
+async function shopAct(action, extra = {}) { haptic(); const j = await api('shop', { action, ...extra }); if (j.ok) { if (j.msg) toast(j.msg); applyState(j); render(); } }
+async function buyStars(d) {
+  const j = await api('shop', { action:'stars', d }); if (!j.ok) return;
+  if (tg && tg.openInvoice) tg.openInvoice(j.link, st => { if (st === 'paid') { toast('✅ To\'lov qabul qilindi!'); setTimeout(refreshMe, 1500); } });
+  else openLink(j.link);
+}
+async function refreshMe() { const j = await api('me'); if (j.ok) { applyState(j); render(); } }
+
+// ===================================================================== REYTING
+async function renderTopTab() {
+  const el = $('tab-top');
+  el.innerHTML = `<div class="seg"><button class="${S.topMode === 'users' ? 'on' : ''}" onclick="S.topMode='users';renderTopTab()">👤 O'yinchilar</button><button class="${S.topMode === 'clans' ? 'on' : ''}" onclick="S.topMode='clans';renderTopTab()">🏰 Klanlar</button></div><div class="card podium"><div class="empty">Yuklanmoqda…</div></div>`;
+  const j = await api('top'); if (!j.ok || S.tab !== 'top') return;
+  const md = i => ['🥇','🥈','🥉'][i] || (i + 1);
+  const box = el.querySelector('.podium');
+  if (S.topMode === 'users') box.innerHTML = `<div class="small muted" style="margin-bottom:6px">Sizning o'rningiz: #${j.my_rank}</div><div class="list">${j.users.map((u, i) => `<div class="it" style="${u.id === S.me.id ? 'background:rgba(232,179,75,.08);border-radius:10px' : ''}"><span class="pos">${md(i)}</span><span class="grow"><b>${esc(u.name)}</b><div class="small muted">${u.title} • ${u.wins}/${u.games}</div></span><span class="tag">⭐ ${u.rating}</span></div>`).join('') || '<div class="empty">Hali hech kim yo\'q</div>'}</div>`;
+  else box.innerHTML = `<div class="list">${j.clans.map((c, i) => `<div class="it"><span class="pos">${md(i)}</span><span class="grow"><b>${c.emoji} ${esc(c.name)}</b><div class="small muted">${c.members} a'zo</div></span><span class="tag">🏆 ${c.points}</span></div>`).join('') || '<div class="empty">Hali klanlar yo\'q</div>'}</div>`;
+}
+
+// ===================================================================== O'RGANISH
+function renderLearn() {
+  const el = $('tab-learn');
+  const T = S.tutorial; const i = S.slide;
+  let lesson;
+  if (S.quizI >= 0 && S.quizI < S.quiz.length) {
+    const q = S.quiz[S.quizI];
+    lesson = `<div class="small muted">🧠 Sinov ${S.quizI + 1}/${S.quiz.length}</div><h2 style="margin:6px 0 12px">${esc(q.q)}</h2>
+     ${q.opts.map((o, k) => `<button class="btn opt" id="qo${k}" onclick="answer(${k})">${esc(o)}</button>`).join('')}`;
+  } else if (S.quizI >= S.quiz.length) {
+    lesson = `<div style="text-align:center;padding:10px 0"><div style="font-size:52px">🎉</div><h2>Siz tayyorsiz!</h2>
+     <div class="muted">${S.quizRight}/${S.quiz.length} to'g'ri javob. ${S.gotBonus ? `<br>🎁 Sovg'a: <b>+${S.gotBonus}$</b>` : ''}</div>
+     <div class="col" style="margin-top:14px"><button class="btn gold" onclick="setTab('play');practice()">🤖 Mashq o'yinini boshlash</button><button class="btn" onclick="S.slide=0;S.quizI=-1;renderLearn()">🔁 Darsni qayta ko'rish</button></div></div>`;
+  } else {
+    lesson = `<div class="slide"><div class="small muted">Dars ${i + 1}/${T.length}</div><h2>${T[i].title}</h2><div>${T[i].body.replace(/\n/g, '<br>')}</div></div>
+     <div class="dots">${T.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>
+     <div class="row">${i > 0 ? `<button class="btn" onclick="S.slide--;renderLearn()">◀️ Orqaga</button>` : ''}
+      ${i < T.length - 1 ? `<button class="btn gold" onclick="S.slide++;renderLearn()">Keyingi ▶️</button>` : `<button class="btn gold" onclick="S.quizI=0;S.quizRight=0;renderLearn()">✅ Sinovdan o'tish</button>`}</div>`;
+  }
+  const teams = {all:'Hammasi', town:'🏙 Tinch', mafia:'🤵 Mafiya', solo:'🎲 Yolg\'iz'};
+  el.innerHTML = `
+  <div class="card">${!S.me.tutorial_done ? `<div class="helper">🎁 Darsni oxirigacha o'tsangiz, <b>+${S.tutorial_bonus}$</b> sovg'a olasiz!</div>` : ''}${lesson}</div>
+  <div class="card"><h3>🎭 Rollar</h3>
+   <div class="seg">${Object.entries(teams).map(([k, v]) => `<button class="${S.roleFilter === k ? 'on' : ''}" onclick="S.roleFilter='${k}';renderLearn()">${v}</button>`).join('')}</div>
+   ${S.roles.filter(r => S.roleFilter === 'all' || r.team === S.roleFilter).map(r => `
+    <div class="card" style="background:var(--card2);margin-bottom:8px">
+     <div class="row" style="align-items:center"><div style="flex:0 0 40px;font-size:30px">${r.emoji}</div><div class="grow"><b>${r.name}</b> <span class="tag ${r.team}">${r.team_name}</span><div class="small muted">${r.from}+ o'yinchidan</div></div></div>
+     <div class="small" style="margin-top:8px">${esc(r.desc)}</div><div class="small muted" style="margin-top:6px">💡 ${esc(r.tip)}</div></div>`).join('')}
+  </div>`;
+}
+async function answer(k) {
+  const q = S.quiz[S.quizI];
+  document.querySelectorAll('.opt').forEach((b, idx) => { b.disabled = true; if (idx === q.right) b.classList.add('right'); });
+  if (k === q.right) { S.quizRight++; haptic('light'); } else { $('qo' + k).classList.add('wrong'); try { tg && tg.HapticFeedback.notificationOccurred('error'); } catch (e) {} }
+  setTimeout(async () => {
+    S.quizI++;
+    if (S.quizI >= S.quiz.length) { const j = await api('tutorial', { completed:true }); if (j.ok) { S.gotBonus = j.bonus; applyState(j); renderTop(); } }
+    renderLearn();
+  }, 900);
+}
+function welcomeNewbie() {
+  openModal(`<div style="text-align:center"><div style="font-size:52px">🎭</div><h2 style="margin:6px 0">Mafiaga xush kelibsiz!</h2>
+   <div class="muted">Mafia o'yinini bilasizmi?</div>
+   <div class="col" style="margin-top:16px">
+     <button class="btn gold" onclick="closeModal();setTab('learn')">🆕 Yo'q, o'rgating (1 daqiqa)</button>
+     <button class="btn" onclick="closeModal();api('tutorial',{completed:false}).then(j=>{if(j.ok){applyState(j);render();}})">😎 Ha, bilaman</button>
+   </div></div>`);
+}
+
+// ===================================================================== polling
+let pollT = null;
+async function poll() {
+  clearTimeout(pollT);
+  const inside = S.room || (S.game && !S.game.over);
+  if (S.tab === 'play') {
+    if (inside) { const j = await api('state'); if (j.ok) { const prevPhase = S.game && S.game.phase; applyState(j); if (S.game && prevPhase && prevPhase !== S.game.phase) { haptic('heavy'); S.kind = null; } if (!(document.activeElement && ['chatIn','gChat'].includes(document.activeElement.id) && S.game && S.game.phase === (prevPhase))) render(); else tick(); } }
+    else { const j = await api('state'); if (j.ok && (j.room || (j.game && !j.game.over))) { applyState(j); render(); } else await loadRooms(); }
+  }
+  pollT = setTimeout(poll, inside ? 1500 : 5000);
+}
+
+(async function init() {
+  const j = await api('init');
+  if (!j.ok) { $('tab-play').innerHTML = `<div class="card empty">🔒 Ilovani Telegram ichidagi bot orqali oching.</div>`; return; }
+  Object.assign(S, { roles:j.roles, shop:j.shop, packs:j.packs, tutorial:j.tutorial, quiz:j.quiz, chest_price:j.chest_price,
+    exchange_rate:j.exchange_rate, clan_price:j.clan_price, tutorial_bonus:j.tutorial_bonus, bot:j.bot });
+  applyState(j);
+  if (qs.get('room') && !S.room) await joinRoom(qs.get('room'));
+  if (qs.get('practice') && !S.room && !S.game) await practice();
+  render();
+  if (!S.me.tutorial_done && S.me.games === 0 && !S.room && !S.game) welcomeNewbie();
+  loadRooms(); poll();
+})();
+</script>
+</body>
+</html>
