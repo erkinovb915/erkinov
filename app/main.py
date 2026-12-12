@@ -59,6 +59,20 @@ async def cleanup_loop():
             log.exception("cleanup")
 
 
+async def keepalive_loop():
+    """Render bepul tarifida server uxlab qolmasligi uchun o'z manziliga har 10 daqiqada so'rov."""
+    import aiohttp
+    while True:
+        await asyncio.sleep(600)
+        if not WEBAPP_URL:
+            continue
+        try:
+            async with aiohttp.ClientSession() as s:
+                await s.get(WEBAPP_URL + "/health", timeout=aiohttp.ClientTimeout(total=20))
+        except Exception:  # noqa: BLE001
+            log.warning("keepalive so'rovi o'tmadi")
+
+
 async def main():
     if not BOT_TOKEN:
         raise SystemExit("BOT_TOKEN .env faylida ko'rsatilmagan")
@@ -82,6 +96,7 @@ async def main():
 
     await set_commands(bot)
     asyncio.create_task(cleanup_loop())
+    asyncio.create_task(keepalive_loop())
     try:
         await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
     finally:
