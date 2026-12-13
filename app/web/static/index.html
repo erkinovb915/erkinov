@@ -218,13 +218,13 @@ function renderPlay() {
     </div>
   </div>
   <div class="card">
-    <h3>🤝 Jamoa (party) <span class="tag">${p ? p.members.length + '/4' : '2–4 kishi'}</span></h3>
+    <h3>🤝 Jamoa (party) <span class="tag">${p ? p.members.length + '/30' : '30 kishigacha'}</span></h3>
     ${p ? `
       <div class="list">${p.members.map(x => `<div class="it">${x.id === p.leader ? '👑' : '•'} <span class="grow">${esc(x.name)}</span>${x.id === m.id ? '<span class="tag">siz</span>' : ''}</div>`).join('')}</div>
       <div class="small muted" style="margin:8px 0">Jamoaviy xonada yoki jamoaviy rejimdagi guruh o'yinida siz <b>doim bir tomonda</b> bo'lasiz va kechasi o'zaro yozisha olasiz.</div>
       <div class="row"><button class="btn sm gold" onclick="shareParty()">📨 Taklif qilish</button><button class="btn sm red" onclick="partyAct('leave')">Chiqish</button></div>
       <div class="small muted" style="margin-top:8px">Kod: <b>${p.id}</b></div>`
-    : `<div class="small muted" style="margin-bottom:10px">Do'stlaringiz bilan jamoa tuzing — o'yinda hammangiz bir tomonda bo'lasiz: yo hammangiz tinch aholi, yo hammangiz mafiya!</div>
+    : `<div class="small muted" style="margin-bottom:10px">Do'stlaringiz bilan jamoa tuzing — o'yinda hammangiz bir tomonda bo'lasiz: yo hammangiz tinch aholi, yo hammangiz mafiya! Jamoa mafiya o'rinlaridan katta bo'lsa — tinch aholi tomonda o'ynaydi.</div>
       <div class="row"><button class="btn sm gold" onclick="partyAct('create')">➕ Jamoa tuzish</button><button class="btn sm" onclick="partyJoinSheet()">🔑 Kod bilan</button></div>`}
   </div>
   <div class="card">

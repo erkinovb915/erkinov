@@ -457,8 +457,9 @@ async def party_cmd(m: Message):
     if p:
         await m.answer(party_text(p), reply_markup=party_kb(p))
     else:
-        await m.answer("🤝 <b>Jamoa (party)</b>\n\nDo'stlaringiz bilan 2–4 kishilik jamoa tuzing. "
-                       "Jamoaviy rejimda siz doim bir tomonda o'ynaysiz: hammangiz tinch aholi yoki hammangiz mafiya!",
+        await m.answer("🤝 <b>Jamoa (party)</b>\n\nDo'stlaringiz bilan 30 kishigacha jamoa tuzing. "
+                       "Jamoaviy rejimda siz doim bir tomonda o'ynaysiz: hammangiz tinch aholi yoki hammangiz mafiya! "
+                       "Jamoa mafiya o'rinlaridan katta bo'lsa, tinch aholi tomonda o'ynaydi.",
                        reply_markup=party_kb(None))
 
 

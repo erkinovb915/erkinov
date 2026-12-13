@@ -58,8 +58,8 @@ class Room:
 
 
 class Party:
-    """Do'stlar jamoasi (2–4 kishi). Jamoaviy rejimda ular doim bir tomonda o'ynaydi."""
-    MAX = 4
+    """Do'stlar jamoasi (30 kishigacha). Jamoaviy rejimda ular doim bir tomonda o'ynaydi."""
+    MAX = 30
 
     def __init__(self, leader: int, name: str):
         self.id = "".join(random.choices(string.ascii_uppercase + string.digits, k=6))
