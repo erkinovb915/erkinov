@@ -47,6 +47,21 @@ def reg_text(g: Game) -> str:
             "🆕 Birinchi marta o'ynayotgan bo'lsangiz, bot sizga hammasini tushuntiradi.")
 
 
+async def drop_reg(bot: Bot, g: Game):
+    """Ro'yxat xabarini qadashdan olib, o'chiradi (o'yin bekor bo'lsa yoki to'xtatilsa)."""
+    if not g.reg_msg_id:
+        return
+    try:
+        await bot.unpin_chat_message(g.chat_id, message_id=g.reg_msg_id)
+    except TelegramBadRequest:
+        pass
+    try:
+        await bot.delete_message(g.chat_id, g.reg_msg_id)
+    except TelegramBadRequest:
+        pass
+    g.reg_msg_id = None
+
+
 async def update_reg(bot: Bot, g: Game):
     if not g.reg_msg_id:
         return
@@ -100,6 +115,7 @@ async def reg_countdown(bot: Bot, g: Game):
         else:
             await bot.send_message(g.chat_id, f"😕 O'yinchilar yetarli emas ({len(g.players)}/{g.s.min_players}). "
                                               "O'yin bekor qilindi. Qayta boshlash: /game")
+            await drop_reg(bot, g)
             g.stop()
             M.forget(g)
     except asyncio.CancelledError:
@@ -212,6 +228,8 @@ async def cmd_stop(m: Message, bot: Bot):
     if not await is_admin(bot, m.chat.id, m.from_user.id):
         await m.answer("Faqat adminlar to'xtata oladi.")
         return
+    if g.phase == "lobby":
+        await drop_reg(bot, g)
     g.stop()
     M.forget(g)
     await m.answer("⛔️ O'yin to'xtatildi.")
