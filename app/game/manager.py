@@ -26,9 +26,11 @@ class Room:
         self.owner = owner
         self.name = name[:30] or "Xona"
         self.public = public
-        self.max = max(4, min(16, max_players))
+        self.max = max(4, min(30, max_players))
         self.practice = practice
         self.team = team  # jamoaviy rejim
+        self.off: set[str] = set()  # o'chirilgan rollar
+        self.add: set[str] = set()  # doim qo'shiladigan rollar
         self.players: list[dict] = []  # {id, name, ai}
         self.chat: list[dict] = []
         self.game: Game | None = None
@@ -290,6 +292,8 @@ class Manager:
                 return False, f"{p['name']} boshqa o'yinda"
         st = GameSettings(**(PRACTICE_SETTINGS if r.practice else ROOM_SETTINGS))
         st.max_players = 30
+        if not r.practice:
+            st.disabled, st.forced = frozenset(r.off), frozenset(r.add)
         g = Game("practice" if r.practice else "room", st, title=r.name)
         for p in r.players:
             g.add_player(p["id"], p["name"], p["ai"])

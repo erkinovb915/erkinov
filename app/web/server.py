@@ -16,7 +16,7 @@ from .. import db
 from .. import texts as T
 from ..config import BOT_TOKEN, CLAN_PRICE, DEV_MODE, SHOP, TUTORIAL_BONUS, Runtime
 from ..game.manager import M, Party
-from ..game.roles import ROLES, TEAM_NAMES, role_min_players
+from ..game.roles import ROLES, TEAM_NAMES, TOGGLE_ROLES, cycle_role, role_min_players
 from ..handlers.payments import PACKS, invoice_args
 from ..handlers.user import ACTIVE_ROLE_PRICE, CHEST_PRICE, EXCHANGE_RATE, give_bonus, open_chest
 
@@ -99,6 +99,7 @@ def room_dict(uid: int) -> dict | None:
     d = r.summary()
     d.update({"code": r.code, "owner": r.owner, "is_owner": r.owner == uid,
               "players": r.players, "chat": r.chat[-60:],
+              "roles_off": sorted(r.off), "roles_add": sorted(r.add),
               "link": f"https://t.me/{Runtime.bot_username}?start=room_{r.code}"})
     return d
 
@@ -187,6 +188,19 @@ async def api_room(request: web.Request):
                 r.team = bool(b["team"])
             if "public" in b:
                 r.public = bool(b["public"])
+            if "max" in b:
+                r.max = max(4, min(30, int(b["max"])))
+                if r.max < len(r.players):  # avval ortiqcha botlar chiqariladi
+                    extra = len(r.players) - r.max
+                    for p in [p for p in reversed(r.players) if p["ai"]][:extra]:
+                        r.players.remove(p)
+                    r.max = max(r.max, len(r.players))
+            if b.get("role") in TOGGLE_ROLES:
+                r.off, r.add, _ = cycle_role(b["role"], r.off, r.add)
+            if b.get("roles") == "auto":
+                r.off, r.add = set(), set()
+            elif b.get("roles") == "all":
+                r.off, r.add = set(), set(TOGGLE_ROLES)
         else:
             good, msg = await M.start_room(r)
             if not good:

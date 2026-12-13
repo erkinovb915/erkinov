@@ -13,9 +13,11 @@ from aiogram.types import CallbackQuery, ChatMemberUpdated, Message, User
 
 from .. import db
 from .. import keyboards as K
+from .. import texts as T
 from ..config import ADMIN_IDS
 from ..game.engine import Game, GameSettings, esc
 from ..game.manager import M
+from ..game.roles import cycle_role, parse_roles
 from ..transport import TelegramTransport
 
 log = logging.getLogger(__name__)
@@ -166,7 +168,8 @@ async def cmd_game(m: Message, bot: Bot):
     grp = await db.ensure_group(m.chat.id, m.chat.title or "")
     st = GameSettings(reg=grp.reg_time, night=grp.night_time, day=grp.day_time, vote=grp.vote_time,
                       items=grp.items, silence=grp.silence, min_players=grp.min_players,
-                      disabled=frozenset(r for r in (grp.disabled_roles or "").split(",") if r))
+                      disabled=frozenset(parse_roles(grp.disabled_roles)),
+                      forced=frozenset(parse_roles(grp.forced_roles)))
     g = Game("group", st, TelegramTransport(bot), chat_id=m.chat.id, title=m.chat.title or "Guruh")
     g.team_mode = grp.team_mode
     g.starter_id = m.from_user.id
@@ -303,10 +306,7 @@ async def settings_cb(c: CallbackQuery, bot: Bot):
         return
     if field == "roles":
         grp = await db.ensure_group(chat_id)
-        await c.message.edit_text(
-            "🎭 <b>O'yindagi rollar</b>\nBosib yoqing yoki o'chiring. Qavsda — rol nechta o'yinchidan boshlab qo'shilishi.\n"
-            "O'chirilgan mafiya roli oddiy Mafiyaga, boshqalari Tinch aholiga almashadi.\n"
-            "Don, Mafiya va Tinch aholi doim bo'ladi.", reply_markup=K.roles_toggle_kb(grp))
+        await c.message.edit_text(T.ROLES_HELP, reply_markup=K.roles_toggle_kb(grp))
         await c.answer()
         return
     if field == "back":
@@ -337,21 +337,20 @@ async def roles_toggle_cb(c: CallbackQuery, bot: Bot):
         await c.answer("Faqat adminlar uchun", show_alert=True)
         return
     grp = await db.ensure_group(chat_id)
-    off = set(r for r in (grp.disabled_roles or "").split(",") if r)
+    off, add = parse_roles(grp.disabled_roles), parse_roles(grp.forced_roles)
     if key == "__all":
-        off = set()
-        msg = "Hamma rollar yoqildi"
+        off, add = set(), set()
+        msg = "Hamma rollar avtomatik"
+    elif key == "__add":
+        off, add = set(), set(TOGGLE_ROLES)
+        msg = "Hamma rollar doim qo'shiladi"
     elif key in TOGGLE_ROLES:
-        if key in off:
-            off.discard(key)
-            msg = f"{ROLES[key].emoji} {ROLES[key].name} yoqildi"
-        else:
-            off.add(key)
-            msg = f"{ROLES[key].emoji} {ROLES[key].name} o'chirildi"
+        off, add, msg = cycle_role(key, off, add)
     else:
         await c.answer()
         return
-    await db.set_group(chat_id, disabled_roles=",".join(r for r in TOGGLE_ROLES if r in off))
+    await db.set_group(chat_id, disabled_roles=",".join(r for r in TOGGLE_ROLES if r in off),
+                       forced_roles=",".join(r for r in TOGGLE_ROLES if r in add))
     grp = await db.ensure_group(chat_id)
     try:
         await c.message.edit_reply_markup(reply_markup=K.roles_toggle_kb(grp))

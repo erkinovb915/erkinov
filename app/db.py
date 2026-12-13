@@ -60,6 +60,7 @@ class Group(Base):
     min_players: Mapped[int] = mapped_column(Integer, default=4)
     team_mode: Mapped[bool] = mapped_column(Boolean, default=False)
     disabled_roles: Mapped[str] = mapped_column(String(400), default="")  # vergul bilan
+    forced_roles: Mapped[str] = mapped_column(String(400), default="")  # doim qo'shiladigan rollar
     games: Mapped[int] = mapped_column(Integer, default=0)
 
 
@@ -105,6 +106,7 @@ MIGRATIONS = [
     ("users", "active_role", "VARCHAR(16)"),
     ("groups", "team_mode", "BOOLEAN DEFAULT FALSE"),
     ("groups", "disabled_roles", "VARCHAR(400) DEFAULT ''"),
+    ("groups", "forced_roles", "VARCHAR(400) DEFAULT ''"),
 ]
 
 

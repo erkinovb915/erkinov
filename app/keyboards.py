@@ -126,25 +126,37 @@ def settings_kb(g) -> IM:
         val = ("✅" if v else "❌") if kind == "b" else f"{v}{kind}"
         rows.append([IB(text=f"{label}: {val}", callback_data=f"gs:{f}")])
     off = [r for r in (getattr(g, "disabled_roles", "") or "").split(",") if r]
-    state = "hammasi yoqilgan" if not off else f"{len(off)} ta o'chirilgan"
+    add = [r for r in (getattr(g, "forced_roles", "") or "").split(",") if r]
+    parts = ([f"+{len(add)}"] if add else []) + ([f"-{len(off)}"] if off else [])
+    state = " ".join(parts) or "avtomatik"
     rows.append([IB(text=f"🎭 Rollar ({state})", callback_data="gs:roles")])
     rows.append([IB(text="✖️ Yopish", callback_data="gs:close")])
     return IM(inline_keyboard=rows)
 
 
+ROLE_MARK = {"auto": "✅", "add": "➕", "off": "❌"}
+
+
+def role_state(key: str, off: set, add: set) -> str:
+    return "off" if key in off else "add" if key in add else "auto"
+
+
 def roles_toggle_kb(g) -> IM:
-    from .game.roles import ROLES, TOGGLE_ROLES, role_min_players
-    off = set(r for r in (getattr(g, "disabled_roles", "") or "").split(",") if r)
+    from .game.roles import ROLES, TOGGLE_ROLES, parse_roles, role_min_players
+    off = parse_roles(getattr(g, "disabled_roles", ""))
+    add = parse_roles(getattr(g, "forced_roles", ""))
     need = role_min_players()
     rows, row = [], []
     for r in TOGGLE_ROLES:
         role = ROLES[r]
-        mark = "❌" if r in off else "✅"
+        mark = ROLE_MARK[role_state(r, off, add)]
         row.append(IB(text=f"{mark} {role.emoji} {role.name} ({need.get(r, 4)}+)", callback_data=f"gr:{r}"))
         if len(row) == 2:
             rows.append(row)
             row = []
     if row:
         rows.append(row)
-    rows.append([IB(text="✅ Hammasini yoqish", callback_data="gr:__all"), IB(text="⬅️ Orqaga", callback_data="gs:back")])
+    rows.append([IB(text="➕ Hammasini qo'shish", callback_data="gr:__add"),
+                 IB(text="✅ Avtomatik", callback_data="gr:__all")])
+    rows.append([IB(text="⬅️ Orqaga", callback_data="gs:back")])
     return IM(inline_keyboard=rows)

@@ -255,7 +255,7 @@ function createRoomSheet() {
     <div class="switch"><span>🌍 Ochiq xona<br><span class="small muted">Hamma ro'yxatda ko'radi</span></span><div class="tg on" id="rPub" onclick="this.classList.toggle('on')"></div></div>
     <div class="switch"><span>🤝 Jamoaviy rejim<br><span class="small muted">Bir partydagi do'stlar bir tomonda</span></span><div class="tg ${S.me.party ? 'on' : ''}" id="rTeam" onclick="this.classList.toggle('on')"></div></div>
     <label class="small muted">O'yinchilar soni (eng ko'pi)</label>
-    <select id="rMax">${[6,8,10,12,14,16].map(n => `<option ${n === 10 ? 'selected' : ''}>${n}</option>`).join('')}</select>
+    <select id="rMax">${[4,5,6,8,10,12,14,16,18,20,22,25,28,30].map(n => `<option ${n === 10 ? 'selected' : ''}>${n}</option>`).join('')}</select>
     <button class="btn gold" onclick="createRoom()">Yaratish</button>
    </div>`);
 }
@@ -299,19 +299,37 @@ function renderRoom(el, r) {
   </div>
   <div class="card">
     <h3>👥 O'yinchilar <span class="tag">${r.players.length}/${r.max}</span></h3>
-    <div class="list">${r.players.map(p => `<div class="it">${p.ai ? '🤖' : '🙂'} <span class="grow">${esc(p.name.replace('🤖 ',''))}</span>${p.id === r.owner ? '<span class="tag">👑 egasi</span>' : ''}${p.id === S.me.id ? '<span class="tag">siz</span>' : ''}</div>`).join('')}</div>
+    <div class="list" style="${r.players.length > 10 ? 'display:grid;grid-template-columns:1fr 1fr;gap:6px' : ''}">${r.players.map(p => `<div class="it">${p.ai ? '🤖' : '🙂'} <span class="grow">${esc(p.name.replace('🤖 ',''))}</span>${p.id === r.owner ? '<span class="tag">👑 egasi</span>' : ''}${p.id === S.me.id ? '<span class="tag">siz</span>' : ''}</div>`).join('')}</div>
     ${r.players.length < 4 ? `<div class="helper" style="margin-top:10px">O'yin uchun kamida <b>4 o'yinchi</b> kerak. Do'stlarni taklif qiling yoki bot qo'shing.</div>` : ''}
     ${r.is_owner ? `<div class="col" style="margin-top:10px">
-      <div class="row"><button class="btn sm" onclick="roomAct('bots',{count:1})">➕ Bot</button><button class="btn sm" onclick="roomAct('bots',{count:20})">➕ To'ldirish</button><button class="btn sm" onclick="roomAct('kick_bots')">✖️ Botlar</button></div>
+      <div class="row"><button class="btn sm" onclick="roomAct('bots',{count:1})">➕ Bot</button><button class="btn sm" onclick="roomAct('bots',{count:30})">➕ To'ldirish</button><button class="btn sm" onclick="roomAct('kick_bots')">✖️ Botlar</button></div>
       <div class="switch"><span>🤝 Jamoaviy rejim</span><div class="tg ${r.team ? 'on' : ''}" onclick="roomAct('settings',{team:${!r.team}})"></div></div>
+      <div class="switch"><span>👥 O'yinchilar soni (4–30)</span><select style="flex:0 0 90px" onchange="roomAct('settings',{max:+this.value})">${[...new Set([...[4,5,6,8,10,12,14,16,18,20,22,25,28,30], r.max])].sort((a,b)=>a-b).map(n => `<option ${n === r.max ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
       <button class="btn gold" onclick="roomAct('start')">▶️ ${finished ? 'Yana o\'ynash' : 'O\'yinni boshlash'}</button></div>`
       : `<div class="small muted" style="margin-top:10px">⏳ Xona egasi o'yinni boshlashini kuting…</div>`}
   </div>
+  ${r.practice ? '' : roomRolesCard(r)}
   <div class="card"><h3>💬 Xona chati</h3>
     <div class="chat" id="chatBox">${chatHtml || '<div class="msg sys">Salomlashing 👋</div>'}</div>
     <div class="row" style="margin-top:8px"><input id="chatIn" placeholder="Xabar..." maxlength="300" onkeydown="if(event.key==='Enter')sendRoomChat()"><button class="btn sm gold" style="flex:0 0 60px" onclick="sendRoomChat()">➤</button></div>
   </div>`;
   const cb = $('chatBox'); if (cb) cb.scrollTop = cb.scrollHeight;
+}
+const LOCKED = ['civ', 'don', 'mafia'];
+function roleStateOf(r, k) { return r.roles_off.includes(k) ? 'off' : r.roles_add.includes(k) ? 'add' : 'auto'; }
+function roomRolesCard(r) {
+  const mark = { auto: '✅', add: '➕', off: '❌' };
+  const nAdd = r.roles_add.length, nOff = r.roles_off.length;
+  const items = S.roles.filter(x => !LOCKED.includes(x.key)).map(x => {
+    const st = roleStateOf(r, x.key);
+    return `<div class="it" style="${st === 'off' ? 'opacity:.5' : ''}${r.is_owner ? ';cursor:pointer' : ''}" ${r.is_owner ? `onclick="roomAct('settings',{role:'${x.key}'})"` : ''}>
+      <span>${mark[st]}</span><span class="grow">${x.emoji} ${esc(x.name)}</span><span class="small muted">${x.from}+</span></div>`;
+  }).join('');
+  return `<div class="card"><h3>🎭 Rollar <span class="tag">${nAdd || nOff ? (nAdd ? '+' + nAdd + ' ' : '') + (nOff ? '−' + nOff : '') : 'avtomatik'}</span></h3>
+    <div class="small muted" style="margin-bottom:8px">✅ avtomatik (o'yinchi soniga qarab) • ➕ doim bo'ladi • ❌ o'chirilgan${r.is_owner ? '. Bosib almashtiring.' : ''}<br>Don, Mafiya va Tinch aholi doim bor.</div>
+    <div class="list">${items}</div>
+    ${r.is_owner ? `<div class="row" style="margin-top:10px"><button class="btn sm" onclick="roomAct('settings',{roles:'all'})">➕ Hammasini qo'shish</button><button class="btn sm" onclick="roomAct('settings',{roles:'auto'})">✅ Avtomatik</button></div>` : ''}
+  </div>`;
 }
 async function roomAct(action, extra = {}) {
   haptic();

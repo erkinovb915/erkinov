@@ -35,7 +35,8 @@ class GameSettings:
     min_players: int = 4
     max_players: int = 30
     afk_limit: int = 3
-    disabled: frozenset = frozenset()  # guruhda admin o'chirgan rollar
+    disabled: frozenset = frozenset()  # admin o'chirgan rollar
+    forced: frozenset = frozenset()  # admin "doim bo'lsin" qilgan rollar
 
 
 class Player:
@@ -361,7 +362,7 @@ class Game:
         self._apply_wanted_roles()
 
     def _deal_roles_base(self):
-        roles = distribute(len(self.players), self.s.disabled)
+        roles = distribute(len(self.players), self.s.disabled, self.s.forced)
         players = list(self.players.values())
         if not self.team_mode or not any(p.party for p in players):
             random.shuffle(roles)

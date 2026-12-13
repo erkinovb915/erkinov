@@ -201,24 +201,60 @@ TOGGLE_ROLES = [r for r in ROLES if r not in LOCKED_ROLES]
 PICKABLE_ROLES = [r for r in ROLES if r != "civ"]
 
 
-def distribute(n: int, disabled: frozenset | set = frozenset()) -> list[str]:
+def distribute(n: int, disabled: frozenset | set = frozenset(),
+               forced: frozenset | set = frozenset()) -> list[str]:
     """n ta o'yinchi uchun rollar ro'yxati (aralashtirilmagan).
 
-    Yangi rollar o'yinchi ko'payganda o'zi qo'shiladi. `disabled` — guruhda admin o'chirgan rollar:
-    o'chirilgan mafiya roli oddiy Mafiyaga, boshqalari Tinch aholiga almashadi.
+    Rollar o'yinchi ko'payganda o'zi qo'shiladi.
+    `disabled` — admin o'chirgan rollar: mafiya roli oddiy Mafiyaga, boshqalari Tinch aholiga almashadi.
+    `forced` — admin "doim bo'lsin" qilgan rollar: o'yinchi soni kam bo'lsa ham qo'shiladi
+    (mafiya rollari mafiya o'rinlari doirasida, boshqalari bo'sh o'rinlar doirasida).
     """
     off = set(disabled) - LOCKED_ROLES
+    add = set(forced) - LOCKED_ROLES - off
     m = mafia_count(n)
     roles = ["don"]
+    for _need, r in MAFIA_ORDER:
+        if r in add and len(roles) < m:
+            roles.append(r)
     for need, r in MAFIA_ORDER:
-        if n >= need and len(roles) < m and r not in off:
+        if n >= need and len(roles) < m and r not in off and r not in roles:
             roles.append(r)
     roles += ["mafia"] * (m - len(roles))
+    placed = set()
+    for _need, r in SPECIAL_ORDER:
+        if r in add and r not in placed and len(roles) < n:
+            roles.append(r)
+            placed.add(r)
     for need, r in SPECIAL_ORDER:
         if n >= need and len(roles) < n and r not in off:
+            if r in placed:  # majburiy qo'shilgani shu o'rinni egallagan
+                placed.discard(r)
+                continue
             roles.append(r)
     roles += ["civ"] * (n - len(roles))
     return roles[:n]
+
+
+def parse_roles(csv: str | None) -> set[str]:
+    return {r for r in (csv or "").split(",") if r in ROLES and r not in LOCKED_ROLES}
+
+
+def cycle_role(key: str, off: set, add: set) -> tuple[set, set, str]:
+    """Rol holatini almashtiradi: avtomatik → doim bo'lsin → o'chirilgan → avtomatik."""
+    off, add = set(off), set(add)
+    r = ROLES[key]
+    if key in off:
+        off.discard(key)
+        msg = f"✅ {r.emoji} {r.name}: avtomatik"
+    elif key in add:
+        add.discard(key)
+        off.add(key)
+        msg = f"❌ {r.emoji} {r.name}: o'chirildi"
+    else:
+        add.add(key)
+        msg = f"➕ {r.emoji} {r.name}: doim bo'ladi"
+    return off, add, msg
 
 
 def role_min_players() -> dict[str, int]:

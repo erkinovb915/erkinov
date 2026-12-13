@@ -9,6 +9,15 @@ BTN_GUIDE = "📖 Qo'llanma"
 BTN_LEARN = "🎓 O'rganish"
 BTN_GROUP = "👥 Guruhda o'ynash"
 BTN_CHAT = "💬 Chat"
+ROLES_HELP = (
+    "🎭 <b>O'yindagi rollar</b>\n"
+    "Rolni bosganda holati almashadi:\n"
+    "✅ — avtomatik (qavsdagi o'yinchi sonidan boshlab o'zi qo'shiladi)\n"
+    "➕ — doim bo'lsin (o'yinchi kam bo'lsa ham qo'shiladi)\n"
+    "❌ — o'chirilgan (umuman chiqmaydi)\n\n"
+    "Don, Mafiya va Tinch aholi doim bo'ladi. Mafiya rollari mafiya o'rinlariga sig'gancha qo'shiladi."
+)
+
 MENU_BUTTONS = {BTN_PLAY, BTN_PROFILE, BTN_SHOP, BTN_TOP, BTN_GUIDE, BTN_LEARN, BTN_GROUP, BTN_CHAT}
 
 WELCOME_NEW = (
