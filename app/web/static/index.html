@@ -222,7 +222,8 @@ function renderPlay() {
     ${p ? `
       <div class="list">${p.members.map(x => `<div class="it">${x.id === p.leader ? '👑' : '•'} <span class="grow">${esc(x.name)}</span>${x.id === m.id ? '<span class="tag">siz</span>' : ''}</div>`).join('')}</div>
       <div class="small muted" style="margin:8px 0">Jamoaviy xonada yoki jamoaviy rejimdagi guruh o'yinida siz <b>doim bir tomonda</b> bo'lasiz va kechasi o'zaro yozisha olasiz.</div>
-      <div class="row"><button class="btn sm gold" onclick="shareParty()">📨 Taklif qilish</button><button class="btn sm red" onclick="partyAct('leave')">Chiqish</button></div>
+      <button class="btn gold" style="margin-bottom:8px" onclick="partyPlay()">▶️ Jamoa bilan o'ynash</button>
+      <div class="row"><button class="btn sm" onclick="shareParty()">📨 Taklif qilish</button><button class="btn sm red" onclick="partyAct('leave')">Chiqish</button></div>
       <div class="small muted" style="margin-top:8px">Kod: <b>${p.id}</b></div>`
     : `<div class="small muted" style="margin-bottom:10px">Do'stlaringiz bilan jamoa tuzing — o'yinda hammangiz bir tomonda bo'lasiz: yo hammangiz tinch aholi, yo hammangiz mafiya! Jamoa mafiya o'rinlaridan katta bo'lsa — tinch aholi tomonda o'ynaydi.</div>
       <div class="row"><button class="btn sm gold" onclick="partyAct('create')">➕ Jamoa tuzish</button><button class="btn sm" onclick="partyJoinSheet()">🔑 Kod bilan</button></div>`}
@@ -330,6 +331,10 @@ function roomRolesCard(r) {
     <div class="list">${items}</div>
     ${r.is_owner ? `<div class="row" style="margin-top:10px"><button class="btn sm" onclick="roomAct('settings',{roles:'all'})">➕ Hammasini qo'shish</button><button class="btn sm" onclick="roomAct('settings',{roles:'auto'})">✅ Avtomatik</button></div>` : ''}
   </div>`;
+}
+async function partyPlay() {
+  const j = await api('party', { action:'play' });
+  if (j.ok) { if (j.me) S.me = j.me; applyState(j); render(); toast('🤝 Jamoa xonasi ochildi — a\'zolarga xabar yuborildi'); }
 }
 async function roomAct(action, extra = {}) {
   haptic();

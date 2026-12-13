@@ -10,11 +10,13 @@ from pathlib import Path
 from urllib.parse import parse_qsl
 
 from aiogram import Bot
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from aiohttp import web
 
 from .. import db
 from .. import texts as T
-from ..config import BOT_TOKEN, CLAN_PRICE, DEV_MODE, SHOP, TUTORIAL_BONUS, Runtime
+from ..config import BOT_TOKEN, CLAN_PRICE, DEV_MODE, SHOP, TUTORIAL_BONUS, WEBAPP_URL, Runtime
+from ..game.engine import esc
 from ..game.manager import M, Party
 from ..game.roles import ROLES, TEAM_NAMES, TOGGLE_ROLES, cycle_role, role_min_players
 from ..handlers.payments import PACKS, invoice_args
@@ -306,6 +308,32 @@ async def api_party(request: web.Request):
             return err(msg)
     elif act == "leave":
         M.leave_party(uid)
+    elif act == "play":
+        p = M.party_of(uid)
+        if not p:
+            return err("Avval jamoa tuzing")
+        if M.game_of(uid):
+            return err("Siz hozir o'yindasiz")
+        r = M.create_room(uid, user["name"], f"{user['name'][:20]} jamoasi", bool(b.get("public", False)), 30, team=True)
+        joined, busy = [], []
+        for mid, mname in list(p.members.items()):
+            if mid == uid:
+                continue
+            good, _m = M.join_room(mid, mname, r)
+            (joined if good else busy).append((mid, mname))
+        M.room_chat(r, 0, "", f"🤝 Jamoa xonasi ochildi. Jamoa doim bir tomonda o'ynaydi. "
+                              f"O'yin uchun kamida 4 kishi kerak — do'stlarni taklif qiling yoki bot qo'shing.")
+        bot = request.app.get("bot")
+        if bot and WEBAPP_URL:
+            kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+                text="🎮 Xonaga kirish", web_app=WebAppInfo(url=WEBAPP_URL))]])
+            for mid, _n in joined + busy:
+                try:
+                    await bot.send_message(mid, f"🤝 <b>{esc(user['name'])}</b> jamoa xonasini ochdi! "
+                                                f"Kod: <code>{r.code}</code>\nKirib o'yinga tayyorlaning 👇", reply_markup=kb)
+                except Exception:  # bot bloklangan yoki hali /start bosilmagan
+                    pass
+        return ok(me=await profile_dict(uid), **state_dict(uid))
     return ok(me=await profile_dict(uid))
 
 
