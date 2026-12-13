@@ -125,5 +125,26 @@ def settings_kb(g) -> IM:
         v = getattr(g, f)
         val = ("✅" if v else "❌") if kind == "b" else f"{v}{kind}"
         rows.append([IB(text=f"{label}: {val}", callback_data=f"gs:{f}")])
+    off = [r for r in (getattr(g, "disabled_roles", "") or "").split(",") if r]
+    state = "hammasi yoqilgan" if not off else f"{len(off)} ta o'chirilgan"
+    rows.append([IB(text=f"🎭 Rollar ({state})", callback_data="gs:roles")])
     rows.append([IB(text="✖️ Yopish", callback_data="gs:close")])
+    return IM(inline_keyboard=rows)
+
+
+def roles_toggle_kb(g) -> IM:
+    from .game.roles import ROLES, TOGGLE_ROLES, role_min_players
+    off = set(r for r in (getattr(g, "disabled_roles", "") or "").split(",") if r)
+    need = role_min_players()
+    rows, row = [], []
+    for r in TOGGLE_ROLES:
+        role = ROLES[r]
+        mark = "❌" if r in off else "✅"
+        row.append(IB(text=f"{mark} {role.emoji} {role.name} ({need.get(r, 4)}+)", callback_data=f"gr:{r}"))
+        if len(row) == 2:
+            rows.append(row)
+            row = []
+    if row:
+        rows.append(row)
+    rows.append([IB(text="✅ Hammasini yoqish", callback_data="gr:__all"), IB(text="⬅️ Orqaga", callback_data="gs:back")])
     return IM(inline_keyboard=rows)

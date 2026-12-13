@@ -193,16 +193,29 @@ def mafia_count(n: int) -> int:
     return max(1, int(n / 4 + 0.5))
 
 
-def distribute(n: int) -> list[str]:
-    """n ta o'yinchi uchun rollar ro'yxati (aralashtirilmagan). Yangi rollar o'yinchi ko'payganda o'zi qo'shiladi."""
+# Har doim bo'ladigan, o'chirib bo'lmaydigan rollar
+LOCKED_ROLES = {"civ", "don", "mafia"}
+# Admin guruhda yoqib-o'chira oladigan rollar (tartib bilan)
+TOGGLE_ROLES = [r for r in ROLES if r not in LOCKED_ROLES]
+# O'yinchi "Aktiv rol" sifatida tanlay oladigan rollar
+PICKABLE_ROLES = [r for r in ROLES if r != "civ"]
+
+
+def distribute(n: int, disabled: frozenset | set = frozenset()) -> list[str]:
+    """n ta o'yinchi uchun rollar ro'yxati (aralashtirilmagan).
+
+    Yangi rollar o'yinchi ko'payganda o'zi qo'shiladi. `disabled` — guruhda admin o'chirgan rollar:
+    o'chirilgan mafiya roli oddiy Mafiyaga, boshqalari Tinch aholiga almashadi.
+    """
+    off = set(disabled) - LOCKED_ROLES
     m = mafia_count(n)
     roles = ["don"]
     for need, r in MAFIA_ORDER:
-        if n >= need and len(roles) < m:
+        if n >= need and len(roles) < m and r not in off:
             roles.append(r)
     roles += ["mafia"] * (m - len(roles))
     for need, r in SPECIAL_ORDER:
-        if n >= need and len(roles) < n:
+        if n >= need and len(roles) < n and r not in off:
             roles.append(r)
     roles += ["civ"] * (n - len(roles))
     return roles[:n]

@@ -18,7 +18,7 @@ from ..config import BOT_TOKEN, CLAN_PRICE, DEV_MODE, SHOP, TUTORIAL_BONUS, Runt
 from ..game.manager import M, Party
 from ..game.roles import ROLES, TEAM_NAMES, role_min_players
 from ..handlers.payments import PACKS, invoice_args
-from ..handlers.user import CHEST_PRICE, EXCHANGE_RATE, give_bonus, open_chest
+from ..handlers.user import ACTIVE_ROLE_PRICE, CHEST_PRICE, EXCHANGE_RATE, give_bonus, open_chest
 
 log = logging.getLogger(__name__)
 STATIC = Path(__file__).parent / "static"
@@ -78,6 +78,7 @@ async def profile_dict(uid: int) -> dict:
         "id": u.id, "name": u.name, "money": u.money, "diamonds": u.diamonds, "rating": u.rating,
         "games": u.games, "wins": u.wins, "shield": u.shield, "docs": u.docs, "title": T.title_for(u.rating),
         "rank": await db.user_rank(uid), "tutorial_done": u.tutorial_done, "hints": u.hints,
+        "active_role": u.active_role,
         "clan": {"id": clan.id, "name": clan.name, "emoji": clan.emoji, "points": clan.points,
                  "owner": clan.owner_id == uid} if clan else None,
         "party": party.summary() if party else None,
@@ -122,7 +123,7 @@ async def api_init(request: web.Request):
     user, _ = await auth(request)
     return ok(me=await profile_dict(user["id"]), roles=roles_list(),
               shop=[{"key": k, "name": n, "emoji": e, "desc": d, "price": p, "dprice": dp} for k, (n, e, d, p, dp) in SHOP.items()],
-              chest_price=CHEST_PRICE, exchange_rate=EXCHANGE_RATE, packs=[{"d": d, "stars": s} for d, s in PACKS.items()],
+              chest_price=CHEST_PRICE, exchange_rate=EXCHANGE_RATE, active_role_price=list(ACTIVE_ROLE_PRICE), packs=[{"d": d, "stars": s} for d, s in PACKS.items()],
               clan_price=CLAN_PRICE, tutorial=[{"title": t, "body": b} for t, b in T.TUTORIAL],
               quiz=[{"q": q, "opts": o, "right": r} for q, o, r in T.QUIZ], tutorial_bonus=TUTORIAL_BONUS,
               bot=Runtime.bot_username, **state_dict(user["id"]))
@@ -250,6 +251,16 @@ async def api_shop(request: web.Request):
         msg = f"+{EXCHANGE_RATE}$"
     elif act == "bonus":
         msg = await give_bonus(uid)
+    elif act == "active_role":
+        from ..game.roles import PICKABLE_ROLES
+        role, cur = b.get("role"), b.get("cur", "m")
+        if role not in PICKABLE_ROLES:
+            return err("Bunday rol yo'q")
+        if not await db.spend(uid, money=ACTIVE_ROLE_PRICE[0] if cur == "m" else 0,
+                              diamonds=ACTIVE_ROLE_PRICE[1] if cur == "d" else 0):
+            return err("Mablag' yetarli emas")
+        await db.set_user(uid, active_role=role)
+        msg = f"🎭 Aktiv rol: {ROLES[role].emoji} {ROLES[role].name}"
     elif act == "stars":
         d = int(b.get("d", 0))
         if d not in PACKS:

@@ -9,6 +9,7 @@ import uuid
 
 from .. import db
 from . import ai
+from .roles import ROLES
 from .engine import Game, GameSettings
 
 log = logging.getLogger(__name__)
@@ -128,6 +129,8 @@ class Manager:
                 if g.s.items and g.mode != "practice":
                     p.shield, p.docs = u.shield, u.docs
                 p.newbie = bool(u.hints and u.games < 3)
+                if g.mode != "practice" and u.active_role in ROLES:
+                    p.want_role = u.active_role
             if g.team_mode:
                 party = self.party_of(p.uid)
                 # party faqat shu o'yinda kamida 2 a'zosi bo'lsa hisobga olinadi
@@ -169,6 +172,11 @@ class Manager:
             await db.log_game(g.chat_id, g.mode, len(g.players), g.winner if isinstance(g.winner, str) else None)
         except Exception:  # noqa: BLE001
             log.exception("log_game")
+        for uid in g.granted:  # ishlatilgan aktiv rollar sarflanadi
+            try:
+                await db.set_user(uid, active_role=None)
+            except Exception:  # noqa: BLE001
+                log.exception("active_role")
         for p in humans:
             win = p.uid in g.winners
             if g.mode == "practice":

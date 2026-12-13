@@ -22,6 +22,7 @@ router = Router()
 router.message.filter(F.chat.type == "private")
 
 BONUS_RANGE = (50, 150)
+ACTIVE_ROLE_PRICE = (500, 3)  # ($, 💎)
 CHEST_PRICE = 2  # 💎
 EXCHANGE_RATE = 120  # 1💎 = 120$
 
@@ -219,10 +220,17 @@ async def profile_text(uid: int) -> str:
         f"🎮 O'yinlar: {u.games}   🏆 G'alabalar: {u.wins} ({wr}%)",
         "",
         f"🛡 Himoya: {u.shield}    📁 Hujjat: {u.docs}",
+        f"🎭 Aktiv rol: {active_role_name(u.active_role)}",
         f"🏰 Klan: {clan.emoji + ' ' + esc(clan.name) if clan else '—'}",
         f"🤝 Jamoa: {', '.join(esc(n) for n in party.members.values()) if party else '—'}",
     ]
     return "\n".join(lines)
+
+
+def active_role_name(key: str | None) -> str:
+    from ..game.roles import ROLES
+    r = ROLES.get(key or "")
+    return f"{r.emoji} {r.name}" if r else "—"
 
 
 def profile_kb() -> IM:
@@ -272,6 +280,9 @@ def shop_text(u) -> str:
         have = getattr(u, key)
         lines.append(f"{emoji} <b>{name}</b> — {price}$ yoki {dprice}💎 (sizda: {have})\n<i>{desc}</i>\n")
     lines.append(f"🎁 <b>Sirli sandiq</b> — {CHEST_PRICE}💎\n<i>Ichidan tasodifiy: pul, Himoya, Hujjat yoki olmos.</i>\n")
+    lines.append(f"🎭 <b>Aktiv rol</b> — {ACTIVE_ROLE_PRICE[0]}$ yoki {ACTIVE_ROLE_PRICE[1]}💎 (sizda: {active_role_name(u.active_role)})\n"
+                 "<i>Xohlagan rolingizni tanlaysiz. U o'yinda bo'lsa, sizga tushadi. Rol o'yinda bo'lmasa, "
+                 "keyingi o'yinga saqlanadi.</i>\n")
     lines.append(f"💱 <b>Almashtirish</b>: 1💎 = {EXCHANGE_RATE}$")
     return "\n".join(lines)
 
@@ -280,8 +291,62 @@ def shop_full_kb() -> IM:
     kb = K.shop_kb()
     kb.inline_keyboard.append([IB(text=f"🎁 Sandiq — {CHEST_PRICE}💎", callback_data="chest"),
                                IB(text=f"💱 1💎 → {EXCHANGE_RATE}$", callback_data="exch")])
+    kb.inline_keyboard.append([IB(text=f"🎭 Aktiv rol tanlash", callback_data="ar:menu")])
     kb.inline_keyboard.append([IB(text="💎 Olmos sotib olish (⭐ Stars)", callback_data="stars")])
     return kb
+
+
+# ======================================================================= aktiv rol
+def active_roles_kb() -> IM:
+    from ..game.roles import PICKABLE_ROLES, ROLES, role_min_players
+    need = role_min_players()
+    rows, row = [], []
+    for r in PICKABLE_ROLES:
+        row.append(IB(text=f"{ROLES[r].emoji} {ROLES[r].name} ({need.get(r, 4)}+)", callback_data=f"ar:pick:{r}"))
+        if len(row) == 2:
+            rows.append(row)
+            row = []
+    if row:
+        rows.append(row)
+    rows.append([IB(text="⬅️ Do'konga qaytish", callback_data="shop")])
+    return IM(inline_keyboard=rows)
+
+
+@router.callback_query(F.data.startswith("ar:"))
+async def active_role_cb(c: CallbackQuery):
+    from ..game.roles import PICKABLE_ROLES, ROLES, TEAM_NAMES, role_min_players
+    parts = c.data.split(":")
+    uid = c.from_user.id
+    u = await db.get_user(uid)
+    if parts[1] == "menu":
+        await c.message.answer(
+            f"🎭 <b>Aktiv rol</b>\nHozirgi: {active_role_name(u.active_role)}\n\n"
+            "Qaysi rolda o'ynashni xohlaysiz? Qavsda — rol nechta o'yinchidan boshlab o'yinda bo'lishi.\n"
+            f"Narxi: {ACTIVE_ROLE_PRICE[0]}$ yoki {ACTIVE_ROLE_PRICE[1]}💎 (bir o'yin uchun).",
+            reply_markup=active_roles_kb())
+    elif parts[1] == "pick" and parts[2] in PICKABLE_ROLES:
+        r = ROLES[parts[2]]
+        need = role_min_players().get(r.key, 4)
+        warn = "\n⚠️ Sizda allaqachon aktiv rol bor — yangisi uning o'rniga yoziladi." if u.active_role else ""
+        await c.message.edit_text(
+            f"{r.emoji} <b>{r.name}</b> ({TEAM_NAMES[r.team]})\n{r.desc}\n\n"
+            f"📌 Bu rol o'yinda {need} va undan ko'p o'yinchi bo'lganda chiqadi.{warn}",
+            reply_markup=IM(inline_keyboard=[
+                [IB(text=f"💵 {ACTIVE_ROLE_PRICE[0]}$", callback_data=f"ar:buy:{r.key}:m"),
+                 IB(text=f"💎 {ACTIVE_ROLE_PRICE[1]}", callback_data=f"ar:buy:{r.key}:d")],
+                [IB(text="⬅️ Orqaga", callback_data="ar:menu")]]))
+    elif parts[1] == "buy" and parts[2] in PICKABLE_ROLES:
+        cur = parts[3]
+        ok = await db.spend(uid, money=ACTIVE_ROLE_PRICE[0] if cur == "m" else 0,
+                            diamonds=ACTIVE_ROLE_PRICE[1] if cur == "d" else 0)
+        if not ok:
+            await c.answer("❌ Mablag' yetarli emas", show_alert=True)
+            return
+        await db.set_user(uid, active_role=parts[2])
+        r = ROLES[parts[2]]
+        await c.message.edit_text(f"✅ Aktiv rol tanlandi: <b>{r.emoji} {r.name}</b>\n"
+                                  "Keyingi o'yinda bu rol bo'lsa — u sizga tushadi.")
+    await c.answer()
 
 
 @router.message(F.text == T.BTN_SHOP)

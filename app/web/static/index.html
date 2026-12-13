@@ -470,7 +470,7 @@ function renderProfile() {
     </div>
   </div>
   <div class="card"><h3>🎒 Inventar</h3>
-    <div class="grid2"><div class="stat"><b>🛡 ${m.shield}</b><span>Himoya</span></div><div class="stat"><b>📁 ${m.docs}</b><span>Hujjat</span></div></div>
+    <div class="grid3"><div class="stat"><b>🛡 ${m.shield}</b><span>Himoya</span></div><div class="stat"><b>📁 ${m.docs}</b><span>Hujjat</span></div><div class="stat"><b>${(() => { const r = roleOf(m.active_role); return r ? r.emoji : '—'; })()}</b><span>Aktiv rol</span></div></div>
     <div class="row" style="margin-top:10px"><button class="btn sm gold" onclick="shopAct('bonus')">🎁 Kunlik bonus</button><button class="btn sm" onclick="setTab('shop')">🛒 Do'kon</button></div>
   </div>
   <div class="card" id="clanCard"><h3>🏰 Klan</h3><div class="empty">Yuklanmoqda…</div></div>`;
@@ -509,6 +509,11 @@ function renderShop() {
   </div>
   <div class="card"><h3>🎁 Sirli sandiq</h3><div class="small muted" style="margin-bottom:10px">Ichidan tasodifiy: pul (500$ gacha), Himoya, Hujjat yoki olmos.</div>
     <button class="btn gold" onclick="shopAct('chest')">🎁 Ochish — ${S.chest_price}💎</button></div>
+  <div class="card"><h3>🎭 Aktiv rol</h3>
+    <div class="small muted" style="margin-bottom:10px">Xohlagan rolingizni tanlang: u o'yinda bo'lsa, sizga tushadi. Bo'lmasa keyingi o'yinga saqlanadi. Hozirgi: <b>${(() => { const r = roleOf(m.active_role); return r ? r.emoji + ' ' + r.name : '—'; })()}</b></div>
+    <select id="arSel" style="margin-bottom:10px">${S.roles.filter(r => r.key !== 'civ').map(r => `<option value="${r.key}">${r.emoji} ${r.name} (${r.from}+ o'yinchi)</option>`).join('')}</select>
+    <div class="row"><button class="btn sm gold" onclick="shopAct('active_role',{role:$('arSel').value,cur:'m'})">💵 ${S.active_role_price[0]}$</button><button class="btn sm" onclick="shopAct('active_role',{role:$('arSel').value,cur:'d'})">💎 ${S.active_role_price[1]}</button></div>
+  </div>
   <div class="card"><h3>💱 Almashtirish</h3><button class="btn" onclick="shopAct('exchange')">1💎 → ${S.exchange_rate}$</button></div>
   <div class="card"><h3>💎 Olmos sotib olish</h3><div class="small muted" style="margin-bottom:10px">Telegram Stars bilan — olmos darhol tushadi.</div>
     <div class="grid2">${S.packs.map(p => `<button class="btn" onclick="buyStars(${p.d})">💎 ${p.d}<br><span class="small" style="color:var(--gold2)">⭐ ${p.stars}</span></button>`).join('')}</div></div>`;
@@ -597,7 +602,7 @@ async function poll() {
   const j = await api('init');
   if (!j.ok) { $('tab-play').innerHTML = `<div class="card empty">🔒 Ilovani Telegram ichidagi bot orqali oching.</div>`; return; }
   Object.assign(S, { roles:j.roles, shop:j.shop, packs:j.packs, tutorial:j.tutorial, quiz:j.quiz, chest_price:j.chest_price,
-    exchange_rate:j.exchange_rate, clan_price:j.clan_price, tutorial_bonus:j.tutorial_bonus, bot:j.bot });
+    exchange_rate:j.exchange_rate, active_role_price:j.active_role_price || [500,3], clan_price:j.clan_price, tutorial_bonus:j.tutorial_bonus, bot:j.bot });
   applyState(j);
   if (qs.get('room') && !S.room) await joinRoom(qs.get('room'));
   if (qs.get('practice') && !S.room && !S.game) await practice();

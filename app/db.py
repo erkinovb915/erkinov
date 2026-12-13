@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import BigInteger, Boolean, DateTime, Integer, String, delete, func, select, update
+from sqlalchemy import BigInteger, Boolean, DateTime, Integer, String, delete, func, inspect, select, text, update
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -43,6 +43,7 @@ class User(Base):
     hints: Mapped[bool] = mapped_column(Boolean, default=True)
     banned: Mapped[bool] = mapped_column(Boolean, default=False)
     last_bonus: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    active_role: Mapped[str | None] = mapped_column(String(16), nullable=True)  # "Aktiv rol"
     created: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
@@ -58,6 +59,7 @@ class Group(Base):
     silence: Mapped[bool] = mapped_column(Boolean, default=True)
     min_players: Mapped[int] = mapped_column(Integer, default=4)
     team_mode: Mapped[bool] = mapped_column(Boolean, default=False)
+    disabled_roles: Mapped[str] = mapped_column(String(400), default="")  # vergul bilan
     games: Mapped[int] = mapped_column(Integer, default=0)
 
 
@@ -97,9 +99,25 @@ class GameLog(Base):
     created: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
+# Eski bazaga yangi ustunlarni qo'shish (create_all ularni qo'shmaydi)
+MIGRATIONS = [
+    ("users", "last_bonus", "TIMESTAMP"),
+    ("users", "active_role", "VARCHAR(16)"),
+    ("groups", "team_mode", "BOOLEAN DEFAULT FALSE"),
+    ("groups", "disabled_roles", "VARCHAR(400) DEFAULT ''"),
+]
+
+
 async def init_db():
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+
+        def columns(sync_conn, table):
+            return {c["name"] for c in inspect(sync_conn).get_columns(table)}
+
+        for table, col, ddl in MIGRATIONS:
+            if col not in await conn.run_sync(columns, table):
+                await conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}"))
 
 
 # ------------------------------------------------------------------ users

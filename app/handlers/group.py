@@ -149,7 +149,8 @@ async def cmd_game(m: Message, bot: Bot):
         return
     grp = await db.ensure_group(m.chat.id, m.chat.title or "")
     st = GameSettings(reg=grp.reg_time, night=grp.night_time, day=grp.day_time, vote=grp.vote_time,
-                      items=grp.items, silence=grp.silence, min_players=grp.min_players)
+                      items=grp.items, silence=grp.silence, min_players=grp.min_players,
+                      disabled=frozenset(r for r in (grp.disabled_roles or "").split(",") if r))
     g = Game("group", st, TelegramTransport(bot), chat_id=m.chat.id, title=m.chat.title or "Guruh")
     g.team_mode = grp.team_mode
     g.starter_id = m.from_user.id
@@ -282,6 +283,20 @@ async def settings_cb(c: CallbackQuery, bot: Bot):
     if field == "close":
         await c.message.delete()
         return
+    if field == "roles":
+        grp = await db.ensure_group(chat_id)
+        await c.message.edit_text(
+            "🎭 <b>O'yindagi rollar</b>\nBosib yoqing yoki o'chiring. Qavsda — rol nechta o'yinchidan boshlab qo'shilishi.\n"
+            "O'chirilgan mafiya roli oddiy Mafiyaga, boshqalari Tinch aholiga almashadi.\n"
+            "Don, Mafiya va Tinch aholi doim bo'ladi.", reply_markup=K.roles_toggle_kb(grp))
+        await c.answer()
+        return
+    if field == "back":
+        grp = await db.ensure_group(chat_id)
+        await c.message.edit_text("⚙️ <b>Guruh sozlamalari</b>\nQiymatni o'zgartirish uchun bosing:",
+                                  reply_markup=K.settings_kb(grp))
+        await c.answer()
+        return
     if field not in K.SETTINGS_FIELDS:
         await c.answer()
         return
@@ -293,6 +308,38 @@ async def settings_cb(c: CallbackQuery, bot: Bot):
     grp = await db.ensure_group(chat_id)
     await c.message.edit_reply_markup(reply_markup=K.settings_kb(grp))
     await c.answer("Keyingi o'yindan kuchga kiradi")
+
+
+@router.callback_query(F.data.startswith("gr:"))
+async def roles_toggle_cb(c: CallbackQuery, bot: Bot):
+    from ..game.roles import ROLES, TOGGLE_ROLES
+    key = c.data.split(":", 1)[1]
+    chat_id = c.message.chat.id
+    if not await is_admin(bot, chat_id, c.from_user.id):
+        await c.answer("Faqat adminlar uchun", show_alert=True)
+        return
+    grp = await db.ensure_group(chat_id)
+    off = set(r for r in (grp.disabled_roles or "").split(",") if r)
+    if key == "__all":
+        off = set()
+        msg = "Hamma rollar yoqildi"
+    elif key in TOGGLE_ROLES:
+        if key in off:
+            off.discard(key)
+            msg = f"{ROLES[key].emoji} {ROLES[key].name} yoqildi"
+        else:
+            off.add(key)
+            msg = f"{ROLES[key].emoji} {ROLES[key].name} o'chirildi"
+    else:
+        await c.answer()
+        return
+    await db.set_group(chat_id, disabled_roles=",".join(r for r in TOGGLE_ROLES if r in off))
+    grp = await db.ensure_group(chat_id)
+    try:
+        await c.message.edit_reply_markup(reply_markup=K.roles_toggle_kb(grp))
+    except TelegramBadRequest:
+        pass
+    await c.answer(msg + " (keyingi o'yindan)")
 
 
 # ======================================================================= bot guruhga qo'shilganda

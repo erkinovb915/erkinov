@@ -11,12 +11,14 @@ ERKINOV loyihasi. Guruhda va mini ilovada o'ynaladigan Mafia o'yini: rollar, tun
 - Mafiya kechasi bot orqali yashirin yozishadi. Jamoaviy rejimda partydagi do'stlar ham o'zaro yozisha oladi.
 - `/settings` (adminlar uchun): vaqtlar, eng kam o'yinchi soni, buyumlar, jimlik, **🤝 jamoaviy rejim**.
 
-**Rollar (13 ta)**
-- Tinch aholi tomoni: Tinch aholi, Komissar, Serjant, Doktor, Ma'shuqa, Daydi, Kamikadze, Omadli
-- Mafiya tomoni: Don, Mafiya, Advokat
+**Rollar (21 ta)** — o'yinchilar soniga qarab avtomatik qo'shiladi
+- Tinch aholi tomoni: Tinch aholi, Komissar (20+ da 2 ta), Serjant, Doktor, Ma'shuqa, Daydi, Qo'riqchi, Kezuvchi, Snayper, Kamonchi, Professor, Kamikadze, Omadli
+- Mafiya tomoni: Don, Mafiya, Advokat, Ayg'oqchi, O'g'ri, Qaroqchi
 - Yolg'iz rollar: Manyak, Masxaraboz
+- **Admin rollarni tanlaydi:** `/settings` → 🎭 Rollar — har bir rolni yoqib-o'chirish (Don, Mafiya, Tinch aholi doim bor).
+- **O'yinchi o'z rolini tanlaydi:** do'kondagi 🎭 Aktiv rol (500$ yoki 3💎) — rol o'yinda bo'lsa, shu o'yinchiga tushadi, bo'lmasa keyingi o'yinga saqlanadi.
 
-Rollar o'yinchilar soniga qarab avtomatik qo'shiladi.
+**Guruh e'lonlari (Aces uslubida):** har bosqich rasm bilan, «Botga o'tish» tugmasi, tungi rol harakatlari ("🔪 Manyak pichog'ini qayradi..."), kim kim tomonidan o'ldirilgani, har kuni qolgan rollar hisobi, o'yin vaqti. `/chaqir` — guruh a'zolarini o'yinga chaqirish.
 
 **Rejimlar**
 - **Umumiy:** klassik o'yin, har kim o'zi uchun.

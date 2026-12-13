@@ -35,6 +35,7 @@ class GameSettings:
     min_players: int = 4
     max_players: int = 30
     afk_limit: int = 3
+    disabled: frozenset = frozenset()  # guruhda admin o'chirgan rollar
 
 
 class Player:
@@ -53,6 +54,7 @@ class Player:
         self.snipe_used = False  # Snayperning yagona o'qi
         self.gifts_left = 2  # Professorning sirli qutilari
         self.gift_lives = 0  # Professordan olingan qo'shimcha jon
+        self.want_role: str | None = None  # "Aktiv rol" — o'yinchi tanlagan rol
         self.newbie = False  # yangi o'yinchi — qo'shimcha maslahatlar oladi
 
     @property
@@ -143,6 +145,7 @@ class Game:
         self.on_finish = None  # async callback(game)
         self.created = time.time()
         self.started_at = 0.0
+        self.granted: set[int] = set()  # aktiv roli ishlagan o'yinchilar
         self._flavored: set[str] = set()
         self._evt: asyncio.Event | None = None
         self._bg: set[asyncio.Task] = set()
@@ -333,8 +336,32 @@ class Game:
             return []
         return [x for x in self.players.values() if x.party == p.party and x is not p]
 
+    def _apply_wanted_roles(self):
+        """Aktiv rol: o'yinchi tanlagan rol shu o'yinda bo'lsa, uni egasiga almashtirib beramiz."""
+        wanters = [p for p in self.players.values() if p.want_role]
+        random.shuffle(wanters)
+        for p in wanters:
+            want = p.want_role
+            if p.role == want:
+                self.granted.add(p.uid)
+                continue
+            holder = next((h for h in self.players.values()
+                           if h.role == want and h is not p and h.uid not in self.granted), None)
+            if not holder:
+                continue
+            if self.team_mode and (p.party or holder.party) and ROLES[p.role].team != ROLES[want].team:
+                continue  # jamoaviy rejimda partydagilar bir tomonda qolishi kerak
+            p.role, holder.role = holder.role, p.role
+            self.granted.add(p.uid)
+            if holder.want_role == holder.role:
+                self.granted.add(holder.uid)
+
     def _deal_roles(self):
-        roles = distribute(len(self.players))
+        self._deal_roles_base()
+        self._apply_wanted_roles()
+
+    def _deal_roles_base(self):
+        roles = distribute(len(self.players), self.s.disabled)
         players = list(self.players.values())
         if not self.team_mode or not any(p.party for p in players):
             random.shuffle(roles)
@@ -394,6 +421,13 @@ class Game:
                 names = ", ".join(esc(a.name) for a in allies)
                 text += (f"\n\n👥 <b>Jamoangiz:</b> {names}\nUlar siz bilan <b>bir tomonda</b> "
                          "(rollari sizga ko'rinmaydi). Botga yozgan xabaringiz ularga boradi.")
+            if p.want_role:
+                if p.uid in self.granted:
+                    text += "\n\n🎭 <b>Aktiv rolingiz ishladi!</b> Siz tanlagan rolni oldingiz."
+                else:
+                    w = ROLES[p.want_role]
+                    text += (f"\n\n🎭 Tanlagan rolingiz ({w.emoji} {w.name}) bu o'yinda yo'q edi. "
+                             "U keyingi o'yinga saqlanadi.")
             if p.newbie:
                 text += ("\n\n🎓 <b>Yangi o'yinchi uchun:</b> tunda harakatingiz bo'lsa, bot tugmalar yuboradi — "
                          "faqat odamni tanlaysiz. Kunduzi hamma bilan gaplashib, keyin ovoz berasiz.")
