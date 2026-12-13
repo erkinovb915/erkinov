@@ -8,6 +8,7 @@ from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 
 from . import keyboards as K
 from . import texts as T
+from .config import WEBAPP_URL
 from .game.engine import BaseTransport, Game, Player, esc
 from .game.roles import MAFIA
 
@@ -21,6 +22,14 @@ NEWBIE_NIGHT = {
     "protect": "💡 Komissar tekshirsa, himoyangizdagi mafiya «Tinch aholi» bo'lib ko'rinadi.",
     "visit": "💡 Ertalab o'sha odamga kechasi kim kelganini bilib olasiz.",
     "mkill": "💡 Siz yolg'izsiz: hammani birma-bir yo'q qilish — sizning yo'lingiz.",
+    "spy": "💡 Komissar yoki Doktorni topsangiz, mafiya ularni birinchi yo'q qiladi.",
+    "steal": "💡 Tanlagan odamingiz bu kecha hech narsa qila olmaydi.",
+    "rob": "💡 Mafiya tanlagan odamdan boshqasini tanlang.",
+    "guard": "💡 Eng muhim deb o'ylagan odamingizni qo'riqlang.",
+    "track": "💡 Ertalab u qaysi uyga borganini bilasiz — qotilni topishga yordam beradi.",
+    "snipe": "💡 O'q bitta! Aniq bilmasangiz, tanlamay turing — keyingi kechalarda ham otish mumkin.",
+    "trap": "💡 Mafiya kimga kelishi mumkin bo'lsa, o'sha uyni poylang.",
+    "gift": "💡 Qutini shaharga foydali odamga bering.",
 }
 NEWBIE_VOTE = ("💡 Kim mafiya deb o'ylasangiz, o'shani bosing. Bilmasangiz — «O'tkazib yuborish». "
                "Keyin guruhda 👍/👎 bilan tasdiqlanadi.")
@@ -39,9 +48,16 @@ class TelegramTransport(BaseTransport):
             log.info("DM yuborilmadi %s: %s", uid, e)
             return None
 
-    async def announce(self, game: Game, text: str, button=None):
+    async def announce(self, game: Game, text: str, button=None, image=None):
         kb = K.to_bot_kb() if button == "bot" else None
         try:
+            if image and WEBAPP_URL and len(text) <= 1000:
+                try:
+                    await self.bot.send_photo(game.chat_id, photo=f"{WEBAPP_URL}/static/img/{image}.jpg",
+                                              caption=text, reply_markup=kb)
+                    return
+                except TelegramBadRequest as e:  # rasm yuklanmasa — oddiy matn
+                    log.info("Rasm yuborilmadi (%s): %s", image, e)
             await self.bot.send_message(game.chat_id, text, reply_markup=kb, disable_web_page_preview=True)
         except (TelegramForbiddenError, TelegramBadRequest) as e:
             log.warning("Guruhga yozib bo'lmadi %s: %s", game.chat_id, e)

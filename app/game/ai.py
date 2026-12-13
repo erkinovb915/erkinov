@@ -56,7 +56,17 @@ def pick_night(game, p):
         accused_by = [t for t in targets if t.uid in game.claimed_kom]
         if accused_by:
             return kind, accused_by[0].uid
-    if kind in ("kill", "mkill"):
+    if kind == "snipe":
+        # yagona o'q: faqat ayblangan yoki aniq ma'lum odamga, aks holda kutadi
+        known = [t for t in targets if t.uid in game.accused or t.uid in mem]
+        if known and game.round >= 2 and random.random() < 0.7:
+            return kind, known[0].uid
+        return None
+    if kind in ("guard", "gift"):
+        kom = [t for t in targets if t.uid in game.claimed_kom]
+        if kom:
+            return kind, kom[0].uid
+    if kind in ("kill", "mkill", "rob"):
         dangerous = [t for t in targets if t.uid in game.claimed_kom]
         if dangerous and random.random() < 0.8:
             return kind, dangerous[0].uid

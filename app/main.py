@@ -40,6 +40,7 @@ async def set_commands(bot: Bot):
         BotCommand(command="game", description="🎲 Ro'yxatni ochish"),
         BotCommand(command="start", description="▶️ Darhol boshlash"),
         BotCommand(command="extend", description="⏳ Ro'yxatni uzaytirish"),
+        BotCommand(command="chaqir", description="📢 A'zolarni o'yinga chaqirish (admin)"),
         BotCommand(command="leave", description="🚪 O'yindan chiqish"),
         BotCommand(command="stop", description="⛔️ To'xtatish (admin)"),
         BotCommand(command="settings", description="⚙️ Sozlamalar (admin)"),

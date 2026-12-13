@@ -62,14 +62,19 @@ async def start_group_game(bot: Bot, g: Game):
         return
     if g.reg_task and not g.reg_task.done() and g.reg_task is not asyncio.current_task():
         g.reg_task.cancel()
-    if g.reg_msg_id:
+    if g.reg_msg_id:  # Aces kabi: ro'yxat xabari o'chadi, o'rniga "O'yin boshlandi" chiqadi
         try:
-            await bot.edit_message_text(
-                f"✅ Ro'yxat yopildi. O'yinchilar: {len(g.players)}\n" +
-                ", ".join(p.link for p in g.players.values()),
-                chat_id=g.chat_id, message_id=g.reg_msg_id, disable_web_page_preview=True)
+            await bot.unpin_chat_message(g.chat_id, message_id=g.reg_msg_id)
         except TelegramBadRequest:
             pass
+        try:
+            await bot.delete_message(g.chat_id, g.reg_msg_id)
+        except TelegramBadRequest:
+            try:
+                await bot.edit_message_text(f"✅ Ro'yxat yopildi. O'yinchilar: {len(g.players)}",
+                                            chat_id=g.chat_id, message_id=g.reg_msg_id)
+            except TelegramBadRequest:
+                pass
     M.bind(g)
     await M.prepare_players(g)
     g.start()
@@ -211,6 +216,41 @@ async def cmd_stop(m: Message, bot: Bot):
     await m.answer("⛔️ O'yin to'xtatildi.")
 
 
+CALL_COOLDOWN = 300
+DEFAULT_NAME = "do'st"
+_last_call: dict[int, float] = {}
+
+
+@router.message(Command("chaqir", "call"))
+async def cmd_call(m: Message, bot: Bot):
+    """Guruhda yozgan a'zolarni o'yinga chaqirish (adminlar yoki ro'yxatni ochgan odam)."""
+    g = M.by_chat.get(m.chat.id)
+    if not await is_admin(bot, m.chat.id, m.from_user.id) and not (g and g.starter_id == m.from_user.id):
+        await m.answer("Chaqirish faqat adminlar uchun.")
+        return
+    left = CALL_COOLDOWN - (time.time() - _last_call.get(m.chat.id, 0))
+    if left > 0:
+        await m.answer(f"⏳ Yana {int(left // 60) + 1} daqiqadan keyin chaqirish mumkin.")
+        return
+    _last_call[m.chat.id] = time.time()
+    members = [x for x in await db.group_members(m.chat.id) if x.user_id != m.from_user.id]
+    if g:
+        members = [x for x in members if x.user_id not in g.players]
+    if not members:
+        await m.answer("Hali chaqiradigan a'zolar yo'q. Bot guruhda yozganlarni eslab qoladi.")
+        return
+    kb = K.join_kb(m.chat.id) if g and g.phase == "lobby" else None
+    head = "📢 <b>Mafia o'yiniga taklif!</b> Keling, o'ynaymiz:" if kb else "📢 <b>Mafia o'ynaymizmi?</b> Keling:"
+    for i in range(0, min(len(members), 100), 5):
+        chunk = members[i:i + 5]
+        tags = " ".join(f'<a href="tg://user?id={x.user_id}">{esc(x.name or DEFAULT_NAME)}</a>' for x in chunk)
+        try:
+            await bot.send_message(m.chat.id, f"{head}\n{tags}", reply_markup=kb)
+        except TelegramBadRequest:
+            break
+        await asyncio.sleep(1.2)
+
+
 @router.message(Command("top"))
 async def cmd_top_group(m: Message):
     from .user import top_text
@@ -270,6 +310,11 @@ async def added(e: ChatMemberUpdated):
 # ======================================================================= jimlik
 @router.message(F.from_user)
 async def silence(m: Message, bot: Bot):
+    if not m.from_user.is_bot:
+        try:
+            await db.touch_member(m.chat.id, m.from_user.id, m.from_user.full_name)
+        except Exception:  # noqa: BLE001
+            log.exception("touch_member")
     g = M.by_chat.get(m.chat.id)
     if not g or g.over or g.phase == "lobby" or not g.s.silence:
         return

@@ -78,6 +78,15 @@ class Channel(Base):
     url: Mapped[str] = mapped_column(String(256), default="")
 
 
+class GroupMember(Base):
+    """Guruhda yozgan a'zolar — /chaqir buyrug'i ularni o'yinga chaqiradi."""
+    __tablename__ = "group_members"
+    chat_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    name: Mapped[str] = mapped_column(String(128), default="")
+    seen: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
 class GameLog(Base):
     __tablename__ = "game_logs"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -282,3 +291,30 @@ async def stats() -> dict:
         games = (await s.execute(select(func.count()).select_from(GameLog))).scalar_one()
         clans = (await s.execute(select(func.count()).select_from(Clan))).scalar_one()
         return {"users": users, "groups": groups, "games": games, "clans": clans}
+
+
+# ------------------------------------------------------------------ guruh a'zolari
+_seen_cache: dict[tuple[int, int], float] = {}
+
+
+async def touch_member(chat_id: int, user_id: int, name: str):
+    import time as _t
+    key = (chat_id, user_id)
+    if _t.time() - _seen_cache.get(key, 0) < 3600:  # soatiga bir marta yozamiz
+        return
+    _seen_cache[key] = _t.time()
+    async with Session() as s:
+        m = await s.get(GroupMember, (chat_id, user_id))
+        if m:
+            m.name = (name or "")[:128]
+            m.seen = datetime.utcnow()
+        else:
+            s.add(GroupMember(chat_id=chat_id, user_id=user_id, name=(name or "")[:128], seen=datetime.utcnow()))
+        await s.commit()
+
+
+async def group_members(chat_id: int, limit: int = 300) -> list[GroupMember]:
+    async with Session() as s:
+        r = await s.execute(select(GroupMember).where(GroupMember.chat_id == chat_id)
+                            .order_by(GroupMember.seen.desc()).limit(limit))
+        return list(r.scalars())

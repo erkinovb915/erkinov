@@ -95,13 +95,22 @@ NIGHT_PROMPTS = {
     "protect": "👨‍💼 <b>Advokat</b>, qaysi mafiyani himoya qilamiz?",
     "visit": "🧙 <b>Daydi</b>, kimning uyi yonida tunaymiz?",
     "mkill": "🔪 <b>Manyak</b>, navbatdagi qurbon kim?",
+    "spy": "🦇 <b>Ayg'oqchi</b>, kimning rolini bilib olamiz? Natija butun mafiyaga boradi.",
+    "steal": "🥷 <b>O'g'ri</b>, kimning narsalarini o'g'irlaymiz? U bu kecha harakat qila olmaydi.",
+    "rob": "🏴‍☠️ <b>Qaroqchi</b>, kimning uyiga bostirib kiramiz?",
+    "guard": "💂 <b>Qo'riqchi</b>, bu kecha kimni qo'riqlaymiz? Hujum bo'lsa, o'q sizga tegadi.",
+    "track": "🚶 <b>Kezuvchi</b>, kimning ortidan yuramiz?",
+    "snipe": "🎯 <b>Snayper</b>, yagona o'qingizni hozir uzasizmi? Kerak bo'lmasa — hech kimni tanlamang.",
+    "trap": "🏹 <b>Kamonchi</b>, qaysi uyni poylaymiz? U yerga kelgan qotil halok bo'ladi.",
+    "gift": "🧪 <b>Professor</b>, sirli qutini kimga beramiz?",
 }
 
 
 COMMANDS_HELP = (
     "⌨️ <b>Buyruqlar</b>\n"
     "<b>Guruhda:</b> /game — ro'yxat ochish, /start — darhol boshlash, /extend — +30 soniya, "
-    "/leave — chiqish, /stop — to'xtatish (admin), /settings — sozlamalar (admin), /top\n"
+    "/leave — chiqish, /chaqir — a'zolarni o'yinga chaqirish (admin), /stop — to'xtatish (admin), "
+    "/settings — sozlamalar (admin), /top\n"
     "<b>Botda:</b> /profile, /shop, /bonus, /party — do'stlar jamoasi, /clan — klan, /k — klan chati, "
     "/top, /roles, /learn — dars, /app — mini ilova"
 )

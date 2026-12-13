@@ -14,7 +14,7 @@ from collections import Counter
 from dataclasses import dataclass
 
 from . import ai
-from .roles import ACTION_KINDS, MAFIA, ROLES, SOLO, TOWN, distribute
+from .roles import ACTION_KINDS, KILLER_NAMES, MAFIA, ROLES, SOLO, TEAM_NAMES, TOWN, distribute
 
 log = logging.getLogger(__name__)
 
@@ -50,6 +50,9 @@ class Player:
         self.missed = 0
         self.death: str | None = None
         self.party: str | None = None  # jamoaviy rejimda do'stlar guruhi
+        self.snipe_used = False  # Snayperning yagona o'qi
+        self.gifts_left = 2  # Professorning sirli qutilari
+        self.gift_lives = 0  # Professordan olingan qo'shimcha jon
         self.newbie = False  # yangi o'yinchi — qo'shimcha maslahatlar oladi
 
     @property
@@ -70,7 +73,7 @@ class Player:
 class BaseTransport:
     """Hech narsa yubormaydigan transport (mini ilova o'yinlari uchun)."""
 
-    async def announce(self, game, text, button=None): ...
+    async def announce(self, game, text, button=None, image=None): ...
     async def private(self, game, player, text): ...
     async def ask_action(self, game, player): ...
     async def ask_vote(self, game, player): ...
@@ -89,6 +92,9 @@ DEATH_TEXT = {
     "afk": "😴 harakatsizligi uchun o'yindan chiqarildi",
     "left": "🚪 o'yindan chiqib ketdi",
     "lynch": "⚖️ shahar qarori bilan osildi",
+    "pirate": "🏴‍☠️ Qaroqchi qurboni bo'ldi",
+    "sniper": "🎯 Snayper o'qidan halok bo'ldi",
+    "archer": "🏹 Kamonchi o'qidan halok bo'ldi",
 }
 
 WIN_TITLE = {
@@ -136,6 +142,8 @@ class Game:
         self.task: asyncio.Task | None = None
         self.on_finish = None  # async callback(game)
         self.created = time.time()
+        self.started_at = 0.0
+        self._flavored: set[str] = set()
         self._evt: asyncio.Event | None = None
         self._bg: set[asyncio.Task] = set()
         # guruh uchun
@@ -181,19 +189,40 @@ class Game:
         return ", ".join(f"{ROLES[r].emoji} {ROLES[r].name}" + (f" ×{n}" if n > 1 else "")
                          for r, n in self.composition())
 
+    def alive_roles_text(self) -> str:
+        """Aces uslubida: tiriklar orasida qaysi tomondan qancha va qaysi rollar qolgan (kimligi ochilmaydi)."""
+        alive = self.alive()
+        parts = []
+        for team, title in ((TOWN, "🏙 Tinch aholi"), (MAFIA, "🤵 Mafiyalar"), (SOLO, "🎲 Yolg'izlar")):
+            group = [p for p in alive if p.team == team]
+            if not group:
+                continue
+            c = Counter(p.role for p in group)
+            order = list(ROLES.keys())
+            names = ", ".join(f"{ROLES[r].emoji} {ROLES[r].name}" + (f" ×{n}" if n > 1 else "")
+                              for r, n in sorted(c.items(), key=lambda kv: order.index(kv[0])))
+            parts.append(f"<b>{title} — {len(group)}</b>\n{names}")
+        return "\n\n".join(parts) + f"\n\n<b>Jami: {len(alive)} ta</b>"
+
     def alive_list_text(self) -> str:
         return "\n".join(f"{i}. {p.link}" for i, p in enumerate(self.alive(), 1))
 
     def allowed_kinds(self, p: Player) -> list[str]:
         if not p.alive or not p.r.action:
             return []
+        if p.role == "sniper" and p.snipe_used:
+            return []
+        if p.role == "prof" and p.gifts_left <= 0:
+            return []
         return ACTION_KINDS[p.r.action]
 
     def targets(self, p: Player, kind: str) -> list[Player]:
         alive = self.alive()
         others = [x for x in alive if x.uid != p.uid]
-        if kind == "kill":
+        if kind in ("kill", "spy", "steal", "rob"):
             return [x for x in others if x.team != MAFIA]
+        if kind == "trap":
+            return alive
         if kind == "heal":
             return others + ([p] if not p.self_heal_used else [])
         if kind == "protect":
@@ -220,9 +249,9 @@ class Game:
         if len(self.log) > 400:
             self.log = self.log[-300:]
 
-    async def say(self, text: str, button: str | None = None):
+    async def say(self, text: str, button: str | None = None, image: str | None = None):
         self._log(text, None)
-        await self._safe(self.t.announce(self, text, button))
+        await self._safe(self.t.announce(self, text, button, image))
 
     async def tell(self, p: Player, text: str):
         self._log(text, [p.uid])
@@ -347,10 +376,12 @@ class Game:
 
     async def _assign(self):
         self._deal_roles()
+        self.started_at = time.time()
         await self.say(
             f"🎭 <b>O'yin boshlandi!</b> O'yinchilar: {len(self.players)}\n\n"
             f"Bu o'yindagi rollar:\n{self.composition_text()}\n\n"
-            "Har kim o'z rolini shaxsiy xabarda oldi. Rolingizni hech kimga aytmang! 🤫"
+            "Har kim o'z rolini botdan oldi. Rolingizni hech kimga aytmang! 🤫",
+            button="bot", image="start",
         )
         mafia = [p for p in self.players.values() if p.team == MAFIA]
         for p in self.players.values():
@@ -381,10 +412,19 @@ class Game:
                     p.role = "kom"
                     await self.tell(p, "🕵️ Komissar halok bo'ldi. Endi <b>siz Komissarsiz</b>! Har kechasi tekshirish yoki otish mumkin.")
                     break
+        # mafiyada o'ldira oladigan hech kim qolmasa — biri yangi Don bo'ladi
+        maf = self.mafia_alive()
+        if maf and not any(p.role in ("don", "mafia") for p in maf):
+            heir = maf[0]
+            old = heir.r.name
+            heir.role = "don"
+            await self.tell(heir, f"🤵 Don halok bo'ldi. Endi <b>siz yangi Donsiz</b> ({old} edingiz)! Har kechasi o'ldirishni siz hal qilasiz.")
+        self._flavored = set()
         await self.say(
-            f"🌙 <b>{self.round}-tun</b>\nShahar uyquga ketdi... Faqat maxsus rollar uyg'oq.\n"
-            "Rollar botdagi tugmalar orqali harakat qilsin. ⏳ " + f"{self.s.night} soniya",
-            button="bot",
+            f"🌙 <b>{self.round}-tun</b>\nKo'chaga faqat jasur va qo'rqmas odamlar chiqishdi. "
+            "Ertalab tirik qolganlarni sanaymiz...\n\nRollar botdagi tugmalar orqali harakat qilsin. ⏳ "
+            + f"{self.s.night} soniya",
+            button="bot", image="night",
         )
         actors = self.actors()
         for p in actors:
@@ -418,8 +458,13 @@ class Game:
         t = self.players.get(target)
         if not t or t not in self.targets(p, kind):
             return False, "Bu o'yinchini tanlab bo'lmaydi"
+        first = uid not in self.actions
         self.actions[uid] = (kind, target)
         p.missed = 0
+        line = p.r.night_line
+        if first and line and p.role not in self._flavored and self.phase == "night":
+            self._flavored.add(p.role)
+            self._later(lambda: self.say(line), 0.3, 2.5)
         if kind == "kill":
             for m in self.mafia_alive():
                 if m is not p:
@@ -430,25 +475,40 @@ class Game:
 
     async def _resolve_night(self, actors: list[Player]):
         acts = {u: a for u, a in self.actions.items() if self.players[u].alive}
-        # 1) Ma'shuqa band qiladi
-        blocked = {t for u, (k, t) in acts.items() if k == "block"}
+        P = self.players
+        # 1) Ma'shuqa va O'g'ri band qiladi
+        blocked: set[int] = set()
+        for u, (k, t) in acts.items():
+            if k in ("block", "steal"):
+                blocked.add(t)
         for b in blocked:
-            bp = self.players[b]
             if b in acts:
-                await self.tell(bp, "💃 Kechasi sizga Ma'shuqa keldi... Bu tun hech narsa qila olmadingiz.")
-        acts = {u: a for u, a in acts.items() if u not in blocked or a[0] == "block"}
+                who = "💃 Kechasi sizga Ma'shuqa keldi" if any(k == "block" and t == b for _, (k, t) in acts.items()) \
+                    else "🥷 Kechasi narsalaringizni o'g'irlashdi"
+                await self.tell(P[b], f"{who}... Bu tun hech narsa qila olmadingiz.")
+        acts = {u: a for u, a in acts.items() if u not in blocked or a[0] in ("block", "steal")}
 
         heal = next((t for u, (k, t) in acts.items() if k == "heal"), None)
         for u, (k, t) in acts.items():
             if k == "heal" and t == u:
-                self.players[u].self_heal_used = True
+                P[u].self_heal_used = True
         protect = next((t for u, (k, t) in acts.items() if k == "protect"), None)
+        guards = {t: u for u, (k, t) in acts.items() if k == "guard"}
+        traps = {t: u for u, (k, t) in acts.items() if k == "trap"}
+        for u, (k, t) in acts.items():
+            if k == "gift":
+                P[u].gifts_left -= 1
+                P[t].gift_lives += 1
+                await self.tell(P[t], "🧪 Kechasi kimdir eshigingiz oldiga sirli quti qoldirdi... "
+                                      "U sizni bir marta o'limdan saqlab qoladi!")
+            elif k == "snipe":
+                P[u].snipe_used = True
 
+        # 2) Hujumlar: (nishon, manba, qotil)
         kills: list[tuple[int, str, int]] = []
-        # mafiya: Don oxirgi so'zni aytadi
         mafia_acts = [(u, t) for u, (k, t) in acts.items() if k == "kill"]
         if mafia_acts:
-            don = next(((u, t) for u, t in mafia_acts if self.players[u].role == "don"), None)
+            don = next(((u, t) for u, t in mafia_acts if P[u].role == "don"), None)
             if don:
                 killer, target = don
             else:
@@ -462,36 +522,63 @@ class Game:
                 kills.append((t, "maniac", u))
             elif k == "shoot":
                 kills.append((t, "kom", u))
+            elif k == "rob":
+                kills.append((t, "pirate", u))
+            elif k == "snipe":
+                kills.append((t, "sniper", u))
 
-        deaths: dict[int, str] = {}
-        saved_by_doc = False
+        deaths: dict[int, tuple[str, int | None]] = {}
+        saves: list[str] = []
         for target, src, killer in kills:
-            tp = self.players[target]
-            if not tp.alive or target in deaths:
+            tp = P[target]
+            if not tp.alive or target in deaths or (killer in deaths):
+                continue
+            # Kamonchi poylagan uyga kelgan qotil o'ladi
+            if target in traps and src in ("mafia", "maniac", "pirate") and killer in P:
+                deaths[killer] = ("archer", traps[target])
+                saves.append("🏹 Kamonchi kimnidir qotildan himoya qildi")
+                await self.tell(tp, "🏹 Kechasi uyingizga qotil keldi, lekin Kamonchi uni o'q bilan to'xtatdi!")
                 continue
             if heal == target:
-                saved_by_doc = True
+                saves.append("👨‍⚕️ Doktor kimnidir o'limdan qutqarib qoldi")
                 await self.tell(tp, "👨‍⚕️ Kechasi sizga hujum bo'ldi, lekin Doktor sizni qutqarib qoldi!")
+                continue
+            g = guards.get(target)
+            if g and g != target and P[g].alive and g not in deaths:
+                deaths[g] = (src, killer)
+                saves.append("💂 Qo'riqchi kimnidir o'z tanasi bilan to'sib qoldi")
+                await self.tell(tp, "💂 Kechasi sizga hujum bo'ldi, lekin Qo'riqchi o'qni o'ziga oldi!")
+                continue
+            if tp.gift_lives > 0:
+                tp.gift_lives -= 1
+                saves.append(f"🧪 O'yinchilardan kimningdir sirli qutisi ishladi va uni {KILLER_NAMES.get(src, '')}dan saqlab qoldi")
+                await self.tell(tp, "🧪 Kechasi sizga hujum bo'ldi, lekin Professorning sirli qutisi sizni saqlab qoldi!")
                 continue
             if self.s.items and tp.shield > 0:
                 tp.shield -= 1
                 self.used_items.setdefault(tp.uid, {}).setdefault("shield", 0)
                 self.used_items[tp.uid]["shield"] += 1
+                saves.append(f"🛡 O'yinchilardan kimningdir himoyasi ishladi va uni {KILLER_NAMES.get(src, '')}dan saqlab qoldi")
                 await self.tell(tp, "🛡 Kechasi sizga hujum bo'ldi, lekin Himoya sizni saqlab qoldi! (1 dona sarflandi)")
                 continue
             if tp.role == "lucky" and random.random() < 0.5:
                 await self.tell(tp, "🍀 Kechasi sizga hujum bo'ldi, lekin omadingiz keldi — tirik qoldingiz!")
                 continue
-            deaths[target] = src
-            if tp.role == "kami" and killer in self.players and self.players[killer].alive and killer not in deaths:
-                deaths[killer] = "kami"
+            deaths[target] = (src, killer)
+            if tp.role == "kami" and killer in P and P[killer].alive and killer not in deaths:
+                deaths[killer] = ("kami", target)
 
-        # Komissar tekshiruvi
+        # 3) Tekshiruvlar: Komissar va Ayg'oqchi
         for u, (k, t) in acts.items():
-            if k != "check":
+            if k not in ("check", "spy"):
+                continue
+            tp = P[t]
+            if k == "spy":
+                res = f"🦇 Ayg'oqchi xabari: {esc(tp.name)} — <b>{tp.r.emoji} {tp.r.name}</b>"
+                for m in self.mafia_alive():
+                    await self.tell(m, res)
                 continue
             self.checked.add(t)
-            tp = self.players[t]
             hidden = False
             if tp.team == MAFIA and protect == t:
                 hidden = True
@@ -503,7 +590,7 @@ class Game:
                 hidden = True
             shown = ROLES["civ"] if hidden else tp.r
             res = f"🔍 Tekshiruv natijasi: {esc(tp.name)} — <b>{shown.emoji} {shown.name}</b>"
-            kom = self.players[u]
+            kom = P[u]
             await self.tell(kom, res)
             for s in self.alive():
                 if s.role == "serj":
@@ -511,42 +598,51 @@ class Game:
             if kom.ai and shown.team == MAFIA:
                 self.ai_mem.setdefault(kom.uid, set()).add(t)
 
-        # Daydi
+        # 4) Daydi va Kezuvchi
         for u, (k, t) in acts.items():
-            if k != "visit":
-                continue
-            visitors = [self.players[v] for v, (kk, tt) in acts.items() if tt == t and v != u]
-            tname = esc(self.players[t].name)
-            if visitors:
-                names = ", ".join(esc(v.name) for v in visitors)
-                await self.tell(self.players[u], f"🧙 Siz {tname}ning uyi yonida tunadingiz. Kechasi unga kelganlar: <b>{names}</b>")
-            else:
-                await self.tell(self.players[u], f"🧙 Siz {tname}ning uyi yonida tunadingiz. Kechasi unga hech kim kelmadi.")
+            tname = esc(P[t].name)
+            if k == "visit":
+                visitors = [P[v] for v, (kk, tt) in acts.items() if tt == t and v != u and kk != "trap"]
+                if visitors:
+                    names = ", ".join(esc(v.name) for v in visitors)
+                    await self.tell(P[u], f"🧙 Siz {tname}ning uyi yonida tunadingiz. Kechasi unga kelganlar: <b>{names}</b>")
+                else:
+                    await self.tell(P[u], f"🧙 Siz {tname}ning uyi yonida tunadingiz. Kechasi unga hech kim kelmadi.")
+            elif k == "track":
+                went = acts.get(t)
+                if went and went[1] != t:
+                    await self.tell(P[u], f"🚶 Siz {tname}ning ortidan yurdingiz. U kechasi "
+                                          f"<b>{esc(P[went[1]].name)}</b>ning uyiga bordi.")
+                else:
+                    await self.tell(P[u], f"🚶 Siz {tname}ning ortidan yurdingiz. U kechasi hech qayerga chiqmadi.")
 
-        # Harakatsizlar
+        # 5) Harakatsizlar
         for p in actors:
             if p.alive and p.uid not in self.actions and not p.ai:
                 p.missed += 1
                 if p.missed >= self.s.afk_limit and p.uid not in deaths:
-                    deaths[p.uid] = "afk"
+                    deaths[p.uid] = ("afk", None)
 
         self.last_words = set()
         lines = []
-        for uid, src in deaths.items():
-            p = self.players[uid]
+        for uid, (src, killer) in deaths.items():
+            p = P[uid]
             p.alive = False
             p.death = src
-            lines.append(f"💀 {p.link} ({p.r.emoji} {p.r.name}) — {DEATH_TEXT[src]}")
+            if src in ("afk", "left"):
+                lines.append(f"😴 {p.link} ({p.r.emoji} {p.r.name}) {DEATH_TEXT[src]}")
+            else:
+                who = KILLER_NAMES.get(src, "noma'lum kimsa")
+                lines.append(f"Tunda {p.r.emoji} {p.r.name} {p.link} vahshiylarcha o'ldirildi...\n"
+                             f"Aytishlaricha u {who} tomonidan o'ldirilgan.")
             if not p.ai and src != "afk":
                 self.last_words.add(uid)
                 await self.tell(p, "💀 Siz o'ldingiz. Hozir botga <b>bitta so'nggi so'z</b> yozishingiz mumkin — u hammaga ko'rsatiladi. Keyin o'yinni jim kuzating.")
-        if lines:
-            text = "☀️ <b>Tong otdi.</b> Bu kecha:\n" + "\n".join(lines)
-        else:
-            text = "☀️ <b>Tong otdi.</b> Bu kecha hech kim o'lmadi! 🙌"
-        if saved_by_doc:
-            text += "\n👨‍⚕️ Doktor kimnidir o'limdan qutqarib qoldi."
-        await self.say(text)
+        body = "\n\n".join(lines) if lines else "Bu kecha hech kim o'lmadi! 🙌"
+        if saves:
+            body += "\n\n" + "\n".join(dict.fromkeys(saves))
+        await self.say(f"☀️ <b>{self.round}-kun</b>\nQuyosh chiqdi, ammo tun orqasida nima bo'lganini faqat bir necha kishi biladi...\n\n{body}",
+                       button="bot", image="day")
         await self._check_win()
 
     # ------------------------------------------------------------ kun
@@ -554,7 +650,7 @@ class Game:
         self.phase = "day"
         alive = self.alive()
         await self.say(
-            f"🏙 <b>{self.round}-kun</b>\nTirik o'yinchilar ({len(alive)}):\n{self.alive_list_text()}\n\n"
+            f"<b>Tirik o'yinchilar:</b>\n{self.alive_list_text()}\n\n<b>Ulardan:</b>\n{self.alive_roles_text()}\n\n"
             f"💬 Muhokama: {self.s.day} soniya. Kim mafiya ekanini aniqlang!"
         )
         for p in alive:
@@ -569,8 +665,8 @@ class Game:
         self.phase = "vote"
         self.votes = {}
         alive = self.alive()
-        await self.say(f"🗳 <b>Ovoz berish!</b> Kimni osamiz? Botdagi tugmalar orqali ovoz bering. ⏳ {self.s.vote} soniya",
-                       button="bot")
+        await self.say(f"🗳 <b>Aybdorlarni topish va jazolash vaqti keldi!</b>\nOvoz berish uchun botga o'ting. ⏳ {self.s.vote} soniya",
+                       button="bot", image="vote")
         for p in alive:
             if p.ai:
                 self._later(lambda p=p: self._ai_vote(p), 2, min(12, self.s.vote - 3))
@@ -590,7 +686,7 @@ class Game:
         top = cnt.most_common()
         summary = "\n".join(f"• {esc(self.players[u].name)} — {c} ovoz" for u, c in top)
         if len(top) > 1 and top[0][1] == top[1][1]:
-            await self.say(f"📊 Ovozlar:\n{summary}\n\n⚖️ Ovozlar teng bo'ldi. Bugun hech kim osilmaydi.")
+            await self.say(f"📊 Ovozlar:\n{summary}\n\n⚖️ Ovozlar teng yoki yetarli emas — hech kim osilmadi.")
             await self._afk_check()
             return
         cand = self.players[top[0][0]]
@@ -789,7 +885,13 @@ class Game:
         text = f"🏁 <b>O'yin tugadi!</b> ({self.round} tun)\n{WIN_TITLE.get(winner, WIN_TITLE[None])}\n\n🏆 G'oliblar:\n{win_lines}"
         if others:
             text += f"\n\n📜 Boshqa o'yinchilar:\n{others}"
-        await self.say(text)
+        if self.started_at:
+            dur = int(time.time() - self.started_at)
+            text += f"\n\n⏱ O'yin vaqti: {dur // 60} minut {dur % 60} sekund"
+        if self.mode == "group":
+            text += "\n🆕 Yangi o'yin: /game"
+        img = {TOWN: "win_town", MAFIA: "win_mafia", "maniac": "win_solo"}.get(winner, "win_draw")
+        await self.say(text, image=img)
         if self.on_finish:
             await self._safe(self.on_finish(self))
         await self._safe(self.t.finished(self))

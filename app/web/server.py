@@ -16,7 +16,7 @@ from .. import db
 from .. import texts as T
 from ..config import BOT_TOKEN, CLAN_PRICE, DEV_MODE, SHOP, TUTORIAL_BONUS, Runtime
 from ..game.manager import M, Party
-from ..game.roles import ROLES, SPECIAL_ORDER, TEAM_NAMES
+from ..game.roles import ROLES, TEAM_NAMES, role_min_players
 from ..handlers.payments import PACKS, invoice_args
 from ..handlers.user import CHEST_PRICE, EXCHANGE_RATE, give_bonus, open_chest
 
@@ -86,8 +86,7 @@ async def profile_dict(uid: int) -> dict:
 
 
 def roles_list() -> list[dict]:
-    need = {r: n for n, r in SPECIAL_ORDER}
-    need.update({"civ": 4, "don": 4, "mafia": 6})
+    need = role_min_players()
     return [{"key": r.key, "name": r.name, "emoji": r.emoji, "team": r.team, "team_name": TEAM_NAMES[r.team],
              "desc": r.desc, "tip": r.tip, "from": need.get(r.key, 4)} for r in ROLES.values()]
 
